@@ -1,4 +1,6 @@
 
+import { getIcon } from "../utils/icon-utils.js";
+
 export class PdfTextFormatter {
 
     constructor(app) {
@@ -11,6 +13,9 @@ export class PdfTextFormatter {
         this.fontSizeInput = null;
         this.textColorInput = null;
         this.backgroundColorInput = null;
+
+        this.clearBackgroundButton = null;
+        this.deleteButton = null;
 
         this.formatButtons = {};
 
@@ -44,91 +49,102 @@ export class PdfTextFormatter {
         );
     }
 
-   createFontSizeControl() {
-    const group = document.createElement("div");
+    createFontSizeControl() {
+        const group = document.createElement("div");
 
-    group.className = "formatter-group formatter-size-control";
+        group.className =
+            "formatter-group formatter-size-control";
 
-    this.fontSizeInput = document.createElement("input");
-    this.fontSizeInput.type = "hidden";
-    this.fontSizeInput.value = "16";
+        this.fontSizeInput = document.createElement("input");
+        this.fontSizeInput.type = "hidden";
+        this.fontSizeInput.value = "16";
 
-    const decreaseButton = document.createElement("button");
+        const decreaseButton = document.createElement("button");
 
-    decreaseButton.type = "button";
-    decreaseButton.className = "formatter-font-size-button";
-    decreaseButton.title = "Decrease font size";
-    decreaseButton.setAttribute("aria-label", "Decrease font size");
-    decreaseButton.textContent = "A−";
+        decreaseButton.type = "button";
+        decreaseButton.className = "formatter-font-size-button";
+        decreaseButton.title = "Decrease font size";
+        decreaseButton.setAttribute(
+            "aria-label",
+            "Decrease font size"
+        );
+        decreaseButton.textContent = "A−";
 
-    const increaseButton = document.createElement("button");
+        const increaseButton = document.createElement("button");
 
-    increaseButton.type = "button";
-    increaseButton.className = "formatter-font-size-button";
-    increaseButton.title = "Increase font size";
-    increaseButton.setAttribute("aria-label", "Increase font size");
-    increaseButton.textContent = "A+";
+        increaseButton.type = "button";
+        increaseButton.className = "formatter-font-size-button";
+        increaseButton.title = "Increase font size";
+        increaseButton.setAttribute(
+            "aria-label",
+            "Increase font size"
+        );
+        increaseButton.textContent = "A+";
 
-    decreaseButton.addEventListener("click", () => {
-        this.adjustFontSize(-2);
-    });
+        decreaseButton.addEventListener("click", () => {
+            this.adjustFontSize(-2);
+        });
 
-    increaseButton.addEventListener("click", () => {
-        this.adjustFontSize(2);
-    });
+        increaseButton.addEventListener("click", () => {
+            this.adjustFontSize(2);
+        });
 
-    group.appendChild(decreaseButton);
-    group.appendChild(increaseButton);
-    group.appendChild(this.fontSizeInput);
+        group.appendChild(decreaseButton);
+        group.appendChild(increaseButton);
+        group.appendChild(this.fontSizeInput);
 
-    this.toolbar.appendChild(group);
-}
-adjustFontSize(change) {
-    if (this.app.annotations.selectedId === null) {
-        return;
+        this.toolbar.appendChild(group);
     }
-    
-    const currentSize = Number(
-        this.fontSizeInput.value || 16
-    );
-    
-    const newSize = Math.min(
-        72,
-        Math.max(8, currentSize + change)
-    );
-    
-    if (newSize === currentSize) {
-        return;
+
+    adjustFontSize(change) {
+        if (this.app.annotations.selectedId === null) {
+            return;
+        }
+
+        const currentSize = Number(
+            this.fontSizeInput.value || 16
+        );
+
+        const newSize = Math.min(
+            72,
+            Math.max(8, currentSize + change)
+        );
+
+        if (newSize === currentSize) {
+            return;
+        }
+
+        this.app.annotations.setSelectedFontSize(newSize);
+
+        this.syncSelection();
     }
-    
-    this.app.annotations.setSelectedFontSize(newSize);
-    
-    this.syncSelection();
-}
 
     createTextColorControl() {
         const group = document.createElement("div");
         group.className = "formatter-group";
 
-        const control = document.createElement("label");
+        const control = document.createElement("div");
+
         control.className = "formatter-color-control";
         control.title = "Text colour";
 
         control.innerHTML = `
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M4 19 9 5h2l5 14"/>
-                <path d="M6 14h8"/>
-            </svg>
-            <span>Text</span>
+            ${getIcon("palette", {
+                size: 19,
+                strokeWidth: 2
+            })}
+            <span>Text Colour</span>
         `;
 
         this.textColorInput = document.createElement("input");
         this.textColorInput.type = "color";
         this.textColorInput.className = "formatter-text-color";
+
         this.textColorInput.setAttribute(
             "aria-label",
-            "Text colour"
+            "Choose text colour"
         );
+
         this.textColorInput.value =
             this.app.ui.elements.textColor?.value || "#000000";
 
@@ -142,27 +158,30 @@ adjustFontSize(change) {
         const group = document.createElement("div");
         group.className = "formatter-group";
 
-        const control = document.createElement("label");
+        const control = document.createElement("div");
+
         control.className = "formatter-color-control";
-        control.title = "Text background colour";
+        control.title = "Background colour";
 
         control.innerHTML = `
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M4 16.5 14.5 6l3.5 3.5L7.5 20H4z"/>
-                <path d="m12 8.5 3.5 3.5"/>
-                <path d="M3 21h18"/>
-            </svg>
-            <span>Background</span>
+            ${getIcon("paintbrush", {
+                size: 19,
+                strokeWidth: 2
+            })}
+            <span>BG Colour</span>
         `;
 
-        this.backgroundColorInput = document.createElement("input");
+        this.backgroundColorInput =
+            document.createElement("input");
+
         this.backgroundColorInput.type = "color";
+
         this.backgroundColorInput.className =
             "formatter-background-color";
 
         this.backgroundColorInput.setAttribute(
             "aria-label",
-            "Text background colour"
+            "Choose background colour"
         );
 
         this.backgroundColorInput.value = "#ffff00";
@@ -176,12 +195,7 @@ adjustFontSize(change) {
             "clear-background",
             "Clear background",
             "Clear BG",
-            `
-                <path d="m3 7 8-4 10 10-8 8L3 11z"/>
-                <path d="m11 3 10 10"/>
-                <path d="m7 11 6 6"/>
-                <path d="M3 21h18"/>
-            `
+            "eraser"
         );
 
         group.appendChild(this.clearBackgroundButton);
@@ -195,54 +209,35 @@ adjustFontSize(change) {
             group,
             "bold",
             "Bold",
-            `
-                <path d="M6 4h7a4 4 0 0 1 0 8H6z"/>
-                <path d="M6 12h8a4 4 0 0 1 0 8H6z"/>
-            `
+            "bold"
         );
 
         this.addFormatButton(
             group,
             "italic",
             "Italic",
-            `
-                <path d="M19 4h-9"/>
-                <path d="M14 20H5"/>
-                <path d="m14 4-4 16"/>
-            `
+            "italic"
         );
 
         this.addFormatButton(
             group,
             "underline",
             "Underline",
-            `
-                <path d="M7 4v7a5 5 0 0 0 10 0V4"/>
-                <path d="M5 21h14"/>
-            `
+            "underline"
         );
 
         this.addFormatButton(
             group,
             "strikethrough",
             "Strikethrough",
-            `
-                <path d="M5 12h14"/>
-                <path d="M17 6.5A5 5 0 0 0 8 5"/>
-                <path d="M7 17.5a5 5 0 0 0 9 1"/>
-            `
+            "strikethrough"
         );
 
         this.addFormatButton(
             group,
             "doubleStrikethrough",
             "Double strikethrough",
-            `
-                <path d="M5 10h14"/>
-                <path d="M5 14h14"/>
-                <path d="M17 6.5A5 5 0 0 0 8 5"/>
-                <path d="M7 17.5a5 5 0 0 0 9 1"/>
-            `
+            "double-strikethrough"
         );
 
         this.toolbar.appendChild(group);
@@ -256,13 +251,7 @@ adjustFontSize(change) {
             "delete",
             "Delete text annotation",
             "Delete",
-            `
-                <path d="M3 6h18"/>
-                <path d="M8 6V4h8v2"/>
-                <path d="m19 6-1 14H6L5 6"/>
-                <path d="M10 11v5"/>
-                <path d="M14 11v5"/>
-            `,
+            "trash-2",
             true
         );
 
@@ -278,7 +267,13 @@ adjustFontSize(change) {
         this.toolbar.appendChild(divider);
     }
 
-    createButton(action, title, label, paths, danger = false) {
+    createButton(
+        action,
+        title,
+        label,
+        iconName,
+        danger = false
+    ) {
         const button = document.createElement("button");
 
         button.type = "button";
@@ -288,25 +283,35 @@ adjustFontSize(change) {
             (danger ? " formatter-delete tool-danger" : "");
 
         button.title = title;
+
         button.setAttribute("aria-label", title);
+
         button.dataset.action = action;
 
         button.innerHTML = `
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-                ${paths}
-            </svg>
+            ${getIcon(iconName, {
+                size: 19,
+                className: "formatter-icon",
+                strokeWidth: 2
+            })}
+
             <span>${label}</span>
         `;
 
         return button;
     }
 
-    addFormatButton(container, format, title, paths) {
+    addFormatButton(
+        container,
+        format,
+        title,
+        iconName
+    ) {
         const button = this.createButton(
             format,
             title,
             title,
-            paths
+            iconName
         );
 
         button.dataset.format = format;
@@ -322,13 +327,21 @@ adjustFontSize(change) {
         });
 
         this.fontSizeInput.addEventListener("change", () => {
-            const fontSize = Number(this.fontSizeInput.value);
+            const fontSize = Number(
+                this.fontSizeInput.value
+            );
 
-            if (!Number.isFinite(fontSize) || fontSize <= 0) {
+            if (
+                !Number.isFinite(fontSize) ||
+                fontSize <= 0
+            ) {
                 return;
             }
 
-            this.app.annotations.setSelectedFontSize(fontSize);
+            this.app.annotations.setSelectedFontSize(
+                fontSize
+            );
+
             this.syncSelection();
         });
 
@@ -338,19 +351,25 @@ adjustFontSize(change) {
             );
         });
 
-        this.backgroundColorInput.addEventListener("input", () => {
-            this.app.annotations.setSelectedBackgroundColor(
-                this.backgroundColorInput.value
-            );
-        });
+        this.backgroundColorInput.addEventListener(
+            "input",
+            () => {
+                this.app.annotations.setSelectedBackgroundColor(
+                    this.backgroundColorInput.value
+                );
+            }
+        );
 
-        this.clearBackgroundButton.addEventListener("click", () => {
-            this.app.annotations.setSelectedBackgroundColor(
-                "transparent"
-            );
+        this.clearBackgroundButton.addEventListener(
+            "click",
+            () => {
+                this.app.annotations.setSelectedBackgroundColor(
+                    "transparent"
+                );
 
-            this.syncSelection();
-        });
+                this.syncSelection();
+            }
+        );
 
         Object.entries(this.formatButtons).forEach(
             ([format, button]) => {
@@ -386,16 +405,16 @@ adjustFontSize(change) {
     }
 
     syncSelection() {
-        const selectedId = this.app.annotations.selectedId;
+        const selectedId =
+            this.app.annotations.selectedId;
 
-        if (!selectedId) {
+        if (selectedId === null) {
             this.hide();
             return;
         }
 
-        const annotation = this.app.annotations.findAnnotation(
-            selectedId
-        );
+        const annotation =
+            this.app.annotations.findAnnotation(selectedId);
 
         if (!annotation) {
             this.hide();
@@ -417,9 +436,13 @@ adjustFontSize(change) {
 
         Object.entries(this.formatButtons).forEach(
             ([format, button]) => {
-                const isActive = Boolean(annotation[format]);
+                const isActive =
+                    Boolean(annotation[format]);
 
-                button.classList.toggle("active", isActive);
+                button.classList.toggle(
+                    "active",
+                    isActive
+                );
 
                 button.setAttribute(
                     "aria-pressed",
@@ -441,7 +464,8 @@ adjustFontSize(change) {
 
     hide() {
         if (
-            this.toolbarManager.getActiveMode() === "text-formatting"
+            this.toolbarManager.getActiveMode() ===
+            "text-formatting"
         ) {
             this.toolbarManager.showDefault();
         }
@@ -454,5 +478,4 @@ adjustFontSize(change) {
             this.toolbar.remove();
         }
     }
-
 }

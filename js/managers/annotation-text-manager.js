@@ -109,78 +109,77 @@ export class PdfAnnotationTextManager {
         });
     }
 
-    createTextAt(event) {
-        const layer =
-            this.app.ui.elements.annotationLayer;
+ 
+createTextAt(event) {
+    const layer =
+        this.app.ui.elements.annotationLayer;
 
-        const rect = layer.getBoundingClientRect();
+    const rect = layer.getBoundingClientRect();
 
-        const x = event.clientX - rect.left;
-        const y = event.clientY - rect.top;
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
 
-        const fontSize = Number(
-            this.app.formatter?.fontSizeInput?.value ||
-            this.app.ui.elements.textFontSize.value ||
-            16
-        );
+    const fontSize = Number(
+        this.app.formatter?.fontSizeInput?.value ||
+        this.app.ui.elements.textFontSize.value ||
+        16
+    );
 
-        const color =
-            this.app.formatter?.textColorInput?.value ||
-            this.app.ui.elements.textColor.value ||
-            "#000000";
+    const color =
+        this.app.formatter?.textColorInput?.value ||
+        this.app.ui.elements.textColor.value ||
+        "#000000";
 
-        const viewport = this.getCurrentViewport();
+    const viewport = this.getCurrentViewport();
 
-        const pdfPoint = viewport.convertToPdfPoint(
-            x,
-            y + fontSize * viewport.scale
-        );
+    const pdfPoint = viewport.convertToPdfPoint(
+        x,
+        y + fontSize * viewport.scale
+    );
 
-        const annotation = this.addAnnotation(
-            this.app.document.currentPage,
-            {
-                type: "text",
-                text: "Type here",
+    const annotation = this.addAnnotation(
+        this.app.document.currentPage,
+        {
+            type: "text",
+            text: "Type here",
 
-                x: pdfPoint[0],
-                y: pdfPoint[1],
+            x: pdfPoint[0],
+            y: pdfPoint[1],
 
-                fontSize: fontSize,
-                color: color,
+            fontSize: fontSize,
+            color: color,
 
-                width: null,
-                height: null,
+            width: null,
+            height: null,
 
-                rotation: 0,
+            rotation: 0,
 
-                bold: false,
-                italic: false,
-                underline: false,
+            bold: false,
+            italic: false,
+            underline: false,
 
-                strikethrough: false,
-                doubleStrikethrough: false,
+            strikethrough: false,
+            doubleStrikethrough: false,
 
-                backgroundColor: "transparent"
-            }
-        );
+            backgroundColor: "transparent"
+        }
+    );
 
-        this.isAddingText = false;
+    this.isAddingText = false;
 
-        this.app.ui.elements.addTextButton.classList.remove(
-            "active"
-        );
+    this.app.ui.elements.addTextButton.classList.remove(
+        "active"
+    );
 
-        this.app.ui.elements.addTextButton.textContent =
-            "Add Text";
+    layer.style.cursor = "default";
 
-        layer.style.cursor = "default";
+    this.selectAnnotation(
+        annotation.id,
+        true,
+        false
+    );
+}
 
-        this.selectAnnotation(
-            annotation.id,
-            true,
-            false
-        );
-    }
 
     selectAnnotation(id, render = true, focusText = false) {
         const annotation = this.findAnnotation(id);

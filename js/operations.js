@@ -353,6 +353,40 @@ export class PdfOperations {
             });
         }
     }
+    
+drawTextMarkup(page, annotation) {
+    const segments = annotation.segments || [];
+
+    if (segments.length === 0) {
+        return;
+    }
+
+    const color = this.getPdfColor(
+        annotation.color,
+        "#123B78"
+    );
+
+    const thickness = Math.max(
+        0.1,
+        Number(annotation.thickness) || 1
+    );
+
+    for (const segment of segments) {
+        page.drawLine({
+            start: {
+                x: segment.x1,
+                y: segment.y1
+            },
+            end: {
+                x: segment.x2,
+                y: segment.y2
+            },
+            thickness: thickness,
+            color: color
+        });
+    }
+}
+
 
     async downloadCurrentDocument() {
         if (!this.document.hasDocument) {
@@ -405,6 +439,12 @@ export class PdfOperations {
                     this.drawHighlight(page, annotation);
                     continue;
                 }
+                
+                if (annotation.type === "textMarkup") {
+                    this.drawTextMarkup(page, annotation);
+                    continue;
+                }
+
 
                 if (annotation.type === "drawing") {
                     this.drawFreehand(page, annotation);

@@ -155,4 +155,108 @@ updateTextHighlight(pageNumber, id, color) {
     
     return true;
 }
+
+addTextMarkup(range, pageNumber, markupType, color = "#123B78") {
+    if (!range || range.collapsed) {
+        return null;
+    }
+
+    const allowedTypes = [
+        "underline",
+        "strikethrough",
+        "doubleStrikethrough"
+    ];
+
+    if (!allowedTypes.includes(markupType)) {
+        throw new Error("Invalid text markup type.");
+    }
+
+    if (
+        !Number.isInteger(pageNumber) ||
+        pageNumber < 1 ||
+        pageNumber > this.app.document.totalPages
+    ) {
+        throw new Error("Invalid markup page.");
+    }
+
+    if (
+        pageNumber !== this.currentPage ||
+        !this.currentViewport
+    ) {
+        throw new Error(
+            "The selected PDF page is not currently rendered."
+        );
+    }
+
+    const textLayer = this.app.textLayer.container;
+
+    if (!textLayer) {
+        throw new Error("The PDF text layer is unavailable.");
+    }
+
+    const textLayerRect = textLayer.getBoundingClientRect();
+
+    const segments = [];
+    const scale = this.currentViewport.scale || 1;
+
+    for (const rect of range.getClientRects()) {
+        if (rect.width <= 0 || rect.height <= 0) {
+            continue;
+        }
+
+        const left = rect.left - textLayerRect.left;
+        const right = rect.right - textLayerRect.left;
+        const top = rect.top - textLayerRect.top;
+        const bottom = rect.bottom - textLayerRect.top;
+
+        let screenYPositions = [];
+
+        if (markupType === "underline") {
+            screenYPositions = [
+                bottom - Math.max(1, rect.height * 0.08)
+            ];
+        } else if (markupType === "strikethrough") {
+            screenYPositions = [
+                top + rect.height * 0.52
+            ];
+        } else {
+            screenYPositions = [
+                top + rect.height * 0.46,
+                top + rect.height * 0.58
+            ];
+        }
+
+        for (const screenY of screenYPositions) {
+            const start = this.currentViewport.convertToPdfPoint(
+                left,
+                screenY
+            );
+
+            const end = this.currentViewport.convertToPdfPoint(
+                right,
+                screenY
+            );
+
+            segments.push({
+                x1: start[0],
+                y1: start[1],
+                x2: end[0],
+                y2: end[1]
+            });
+        }
+    }
+
+    if (segments.length === 0) {
+        return null;
+    }
+
+    return this.addAnnotation(pageNumber, {
+        type: "textMarkup",
+        markupType: markupType,
+        segments: segments,
+        color: color,
+        thickness: 1.2 / scale
+    });
+}
+
 }

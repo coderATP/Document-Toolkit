@@ -1,3 +1,4 @@
+import { getIcon } from "../utils/icon-utils.js";
 
 export class PdfAnnotationDrawingManager {
 
@@ -100,101 +101,76 @@ export class PdfAnnotationDrawingManager {
         );
     }
 
-    createButton(action, title, label, paths, extraClass = "") {
-        const button = document.createElement("button");
+    createButton(action, title, label, iconName, extraClass = "") {
+    const button = document.createElement("button");
+    
+    button.type = "button";
+    button.className =
+        "tool-button formatter-button drawing-tool-button " +
+        extraClass;
+    
+    button.title = title;
+    button.setAttribute("aria-label", title);
+    button.dataset.action = action;
+    
+    button.innerHTML = `
+        ${getIcon(iconName)}
+        <span>${label}</span>
+    `;
+    
+    return button;
+}
 
-        button.type = "button";
+createDrawingModeButton() {
+    const group = document.createElement("div");
+    group.className = "formatter-group";
+    
+    this.drawModeButton = this.createButton(
+        "draw",
+        "Draw with pen",
+        "Pen",
+        "pen-line"
+    );
+    
+    group.appendChild(this.drawModeButton);
+    this.toolbar.appendChild(group);
+}
 
-        button.className =
-            "tool-button formatter-button drawing-tool-button " +
-            extraClass;
+createEraseButton() {
+    const group = document.createElement("div");
+    group.className = "formatter-group";
+    
+    this.eraseButton = this.createButton(
+        "erase",
+        "Erase individual strokes",
+        "Erase",
+        "eraser"
+    );
+    
+    group.appendChild(this.eraseButton);
+    this.toolbar.appendChild(group);
+}
 
-        button.title = title;
-
-        button.setAttribute(
-            "aria-label",
-            title
-        );
-
-        button.dataset.action = action;
-
-        button.innerHTML = `
-            <svg
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-            >
-                ${paths}
-            </svg>
-
-            <span>${label}</span>
-        `;
-
-        return button;
-    }
-
-    createDrawingModeButton() {
-        const group = document.createElement("div");
-        group.className = "formatter-group";
-
-        this.drawModeButton = this.createButton(
-            "draw",
-            "Draw with pen",
-            "Pen",
-            `
-                <path d="m4 20 4.5-1 10.8-10.8a2.1 2.1 0 0 0-3-3L5.5 16z"/>
-                <path d="m14.5 6.5 3 3"/>
-                <path d="M4 20h16"/>
-            `
-        );
-
-        group.appendChild(this.drawModeButton);
-        this.toolbar.appendChild(group);
-    }
-
-    createEraseButton() {
-        const group = document.createElement("div");
-        group.className = "formatter-group";
-
-        this.eraseButton = this.createButton(
-            "erase",
-            "Erase individual strokes",
-            "Erase",
-            `
-                <path d="m7 21 10-10"/>
-                <path d="m5 13 7-7a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3l-7 7H8z"/>
-                <path d="M3 21h18"/>
-            `
-        );
-
-        group.appendChild(this.eraseButton);
-        this.toolbar.appendChild(group);
-    }
-
-    createColorControl() {
+createColorControl() {
     const group = document.createElement("div");
     group.className = "formatter-group";
     
     const label = document.createElement("label");
-    
     label.className = "formatter-color-control";
     label.title = "Stroke colour";
     
     label.innerHTML = `
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 3a9 9 0 1 0 0 18h1.5a2.5 2.5 0 0 0 1.8-4.3 1.5 1.5 0 0 1 1.1-2.7H19a2 2 0 0 0 2-2 9 9 0 0 0-9-9z"/>
-            <circle cx="7.5" cy="10" r="1"/>
-            <circle cx="10" cy="6.5" r="1"/>
-            <circle cx="15" cy="7.5" r="1"/>
-        </svg>
+        ${getIcon("palette")}
         <span>Colour</span>
     `;
     
     this.colorInput = document.createElement("input");
     this.colorInput.type = "color";
     this.colorInput.value = this.color;
-    this.colorInput.setAttribute("aria-label", "Stroke colour");
+    this.colorInput.setAttribute(
+        "aria-label",
+        "Stroke colour"
+    );
     
     this.colorInput.style.position = "absolute";
     this.colorInput.style.width = "1px";
@@ -209,6 +185,21 @@ export class PdfAnnotationDrawingManager {
     });
     
     group.appendChild(label);
+    this.toolbar.appendChild(group);
+}
+
+createCloseButton() {
+    const group = document.createElement("div");
+    group.className = "formatter-group";
+    
+    this.closeButton = this.createButton(
+        "close-drawing",
+        "Close drawing tools",
+        "Close",
+        "x"
+    );
+    
+    group.appendChild(this.closeButton);
     this.toolbar.appendChild(group);
 }
 
@@ -321,24 +312,6 @@ export class PdfAnnotationDrawingManager {
     
     this.toolbar.appendChild(group);
 }
-
-    createCloseButton() {
-        const group = document.createElement("div");
-        group.className = "formatter-group";
-
-        this.closeButton = this.createButton(
-            "close-drawing",
-            "Close drawing tools",
-            "Close",
-            `
-                <path d="m18 6-12 12"/>
-                <path d="m6 6 12 12"/>
-            `
-        );
-
-        group.appendChild(this.closeButton);
-        this.toolbar.appendChild(group);
-    }
 
     addDivider() {
         const divider = document.createElement("div");

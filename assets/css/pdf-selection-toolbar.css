@@ -192,3 +192,12 @@
         padding: 3px 4px !important;
     }
 }
+
+.pdf-selection-toolbar-icon {
+    display: block;
+    width: 19px;
+    height: 19px;
+    flex-shrink: 0;
+    color: currentColor;
+    pointer-events: none;
+}

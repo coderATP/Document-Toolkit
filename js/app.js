@@ -1,3 +1,7 @@
+import {
+    loadIcons
+} from "./utils/icon-utils.js";
+
 import { PdfToolbarManager } from "./managers/toolbar-manager.js";
 import { PdfUI } from "./ui.js";
 import { PdfTextLayerManager } from "./managers/pdf-text-layer-manager.js"; 
@@ -39,6 +43,7 @@ import { PdfOperations } from "./operations.js";
 export class PdfEditorApp {
 
    constructor() {
+       loadIcons();
     this.ui = new PdfUI(this);
     
     this.toolbarManager =

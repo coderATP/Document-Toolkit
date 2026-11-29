@@ -12,7 +12,6 @@
     align-items: center;
 
     gap: 12px;
-
     padding: 0;
 
     border: none;
@@ -27,6 +26,8 @@
 .text-formatter[hidden] {
     display: none !important;
 }
+
+/* Groups */
 
 .formatter-group {
     display: flex;
@@ -47,8 +48,11 @@
     background: var(--border);
 }
 
-.formatter-size-control,
+/* Colour controls */
+
 .formatter-color-control {
+    position: relative;
+
     min-height: 42px;
 
     display: inline-flex;
@@ -78,92 +82,94 @@
         border-color 0.15s;
 }
 
-.formatter-size-control:hover,
 .formatter-color-control:hover {
     background: var(--surface-hover);
     border-color: var(--border);
 }
 
-.formatter-size-control svg,
 .formatter-color-control svg {
     width: 20px;
     height: 20px;
 
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-
     flex-shrink: 0;
+    display: block;
 }
 
-.formatter-size-control span,
-.formatter-color-control span {
-    line-height: 1.1;
+/* Invisible colour picker covering the entire control.
+   The icon and label remain visible and fully clickable. */
+
+.formatter-text-color,
+.formatter-background-color {
+    position: absolute;
+
+    inset: 0;
+
+    width: 100%;
+    height: 100%;
+
+    margin: 0;
+    padding: 0;
+
+    opacity: 0;
+
+    border: none;
+    cursor: pointer;
+
+    z-index: 2;
 }
 
-.formatter-font-size {
-    width: 52px;
-    height: 24px;
+/* Font size controls */
 
-    padding: 0 3px;
+.formatter-size-control {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: nowrap;
+
+    gap: 4px;
+
+    min-height: auto;
+    padding: 0;
+
+    border: none;
+    background: transparent;
+}
+
+.formatter-font-size-button {
+    width: 36px;
+    height: 36px;
+
+    min-width: 36px;
+    min-height: 36px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 0;
 
     border: 1px solid var(--border);
-    border-radius: 4px;
-
-    outline: none;
+    border-radius: 6px;
 
     background: var(--surface);
     color: var(--text);
 
-    font-size: 11px;
-    font-weight: 600;
+    font-size: 17px;
+    font-weight: 700;
 
-    text-align: center;
+    line-height: 1;
 
     cursor: pointer;
+    flex-shrink: 0;
 }
 
-.formatter-font-size:focus {
+.formatter-font-size-button:hover {
+    background: var(--surface-hover);
     border-color: var(--accent);
 }
 
-.formatter-color-control {
-    position: relative;
-}
-
-.formatter-text-color,
-.formatter-background-color {
-    width: 27px;
-    height: 6px;
-
-    padding: 0;
-
-    border: none;
-    border-radius: 4px;
-
-    background: transparent;
-
-    cursor: pointer;
-}
-
-.formatter-text-color::-webkit-color-swatch-wrapper,
-.formatter-background-color::-webkit-color-swatch-wrapper {
-    padding: 0;
-}
-
-.formatter-text-color::-webkit-color-swatch,
-.formatter-background-color::-webkit-color-swatch {
-    border: 1px solid var(--border);
-    border-radius: 4px;
-}
-
-.formatter-text-color::-moz-color-swatch,
-.formatter-background-color::-moz-color-swatch {
-    border: 1px solid var(--border);
-    border-radius: 4px;
-}
+/* Formatting and action buttons */
 
 .formatter-button {
     min-width: 59px;
@@ -196,23 +202,6 @@
         border-color 0.15s;
 }
 
-.formatter-button svg {
-    width: 20px;
-    height: 20px;
-
-    flex-shrink: 0;
-
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-
-.formatter-button span {
-    line-height: 1.1;
-}
-
 .formatter-button:hover:not(:disabled) {
     background: var(--surface-hover);
     border-color: var(--border);
@@ -224,6 +213,31 @@
     color: #ffffff;
 }
 
+.formatter-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 19px;
+    height: 19px;
+
+    flex-shrink: 0;
+
+    pointer-events: none;
+}
+
+.formatter-icon svg {
+    width: 100%;
+    height: 100%;
+
+    display: block;
+}
+
+.formatter-button span,
+.formatter-color-control span {
+    line-height: 1.1;
+}
+
 .formatter-delete {
     color: #ff8888;
 }
@@ -232,6 +246,8 @@
     background: rgba(224, 82, 82, 0.12);
     border-color: rgba(224, 82, 82, 0.25);
 }
+
+/* Mobile */
 
 @media (max-width: 760px) {
     .text-formatter {
@@ -251,12 +267,11 @@
         font-size: 9px;
     }
 
-    .formatter-button svg {
+    .formatter-icon {
         width: 19px;
         height: 19px;
     }
 
-    .formatter-size-control,
     .formatter-color-control {
         min-height: 40px;
         padding: 3px 6px;
@@ -276,53 +291,4 @@
         min-width: 52px;
         padding: 3px 4px;
     }
-}
-.formatter-size-control {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    justify-content: center;
-    flex-wrap: nowrap;
-    gap: 4px;
-    
-    min-height: auto;
-    padding: 0;
-    border: none;
-    background: transparent;
-}
-
-.formatter-font-size-button {
-    width: 36px;
-    height: 36px;
-    min-width: 36px;
-    min-height: 36px;
-    
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    
-    padding: 0;
-    
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    
-    background: var(--surface);
-    color: var(--text);
-    
-    font-size: 17px;
-    font-weight: 700;
-    
-    line-height: 1;
-    cursor: pointer;
-    flex-shrink: 0;
-}
-
-.formatter-font-size-button:hover {
-    background: var(--surface-hover);
-    border-color: var(--accent);
-}
-.formatter-font-size-button svg {
-    width: 21px;
-    height: 21px;
-    flex-shrink: 0;
 }

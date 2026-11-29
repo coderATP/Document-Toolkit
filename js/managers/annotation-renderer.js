@@ -38,7 +38,7 @@ export class PdfAnnotationRenderer {
             this.currentPage
         );
 
-        const scale = this.currentViewport.scale;
+        const scale = this.currentViewport.scale || 1;
 
         annotations.forEach(annotation => {
 
@@ -47,20 +47,23 @@ export class PdfAnnotationRenderer {
                 return;
             }
 
+            if (annotation.type === "textMarkup") {
+                this.renderTextMarkup(annotation, layer);
+                return;
+            }
+
             if (annotation.type === "drawing") {
                 this.renderDrawing(annotation, layer);
                 return;
             }
 
-            if (annotation.type !== "text") {
-                return;
+            if (annotation.type === "text") {
+                this.renderTextAnnotation(
+                    annotation,
+                    layer,
+                    scale
+                );
             }
-
-            this.renderTextAnnotation(
-                annotation,
-                layer,
-                scale
-            );
         });
     }
 
@@ -68,7 +71,12 @@ export class PdfAnnotationRenderer {
         const highlightColor =
             annotation.color || "#ffeb3b";
 
-        const opacity = 0.7;
+        const opacityValue = Number(annotation.opacity);
+
+        const opacity =
+            Number.isFinite(opacityValue)
+                ? Math.max(0, Math.min(1, opacityValue))
+                : 0.7;
 
         const colorMatch = highlightColor.match(
             /^#([0-9a-f]{6})$/i
@@ -131,15 +139,21 @@ export class PdfAnnotationRenderer {
         });
     }
 
-    renderDrawing(annotation, layer) {
-        const points = annotation.points || [];
+    renderTextMarkup(annotation, layer) {
+        const segments = annotation.segments || [];
 
-        if (points.length === 0) {
+        if (
+            segments.length === 0 ||
+            !this.currentViewport
+        ) {
             return;
         }
 
         const svgNamespace =
             "http://www.w3.org/2000/svg";
+
+        const viewport = this.currentViewport;
+        const scale = viewport.scale || 1;
 
         const svg = document.createElementNS(
             svgNamespace,
@@ -148,9 +162,124 @@ export class PdfAnnotationRenderer {
 
         svg.setAttribute("width", "100%");
         svg.setAttribute("height", "100%");
+
         svg.setAttribute(
             "viewBox",
-            `0 0 ${this.currentViewport.width} ${this.currentViewport.height}`
+            `0 0 ${viewport.width} ${viewport.height}`
+        );
+
+        svg.setAttribute(
+            "preserveAspectRatio",
+            "none"
+        );
+
+        svg.style.position = "absolute";
+        svg.style.left = "0";
+        svg.style.top = "0";
+        svg.style.width = "100%";
+        svg.style.height = "100%";
+        svg.style.overflow = "visible";
+        svg.style.pointerEvents = "none";
+
+        const thickness = Number(annotation.thickness);
+
+        // Annotation thickness is stored in PDF-coordinate units.
+        // Multiplying by the viewport scale converts it to screen pixels.
+        const safeThickness =
+            Number.isFinite(thickness) && thickness > 0
+                ? thickness
+                : 1.2 / scale;
+
+        const strokeWidth = safeThickness * scale;
+
+        const color =
+            annotation.color || "#123B78";
+
+        segments.forEach(segment => {
+            if (
+                !segment ||
+                !Number.isFinite(Number(segment.x1)) ||
+                !Number.isFinite(Number(segment.y1)) ||
+                !Number.isFinite(Number(segment.x2)) ||
+                !Number.isFinite(Number(segment.y2))
+            ) {
+                return;
+            }
+
+            const start =
+                viewport.convertToViewportPoint(
+                    Number(segment.x1),
+                    Number(segment.y1)
+                );
+
+            const end =
+                viewport.convertToViewportPoint(
+                    Number(segment.x2),
+                    Number(segment.y2)
+                );
+
+            const line = document.createElementNS(
+                svgNamespace,
+                "line"
+            );
+
+            line.setAttribute("x1", String(start[0]));
+            line.setAttribute("y1", String(start[1]));
+            line.setAttribute("x2", String(end[0]));
+            line.setAttribute("y2", String(end[1]));
+
+            line.setAttribute("stroke", color);
+            line.setAttribute("stroke-width", String(strokeWidth));
+            line.setAttribute("stroke-linecap", "round");
+
+            const opacityValue = Number(annotation.opacity);
+
+            if (Number.isFinite(opacityValue)) {
+                line.setAttribute(
+                    "stroke-opacity",
+                    String(Math.max(0, Math.min(1, opacityValue)))
+                );
+            }
+
+            svg.appendChild(line);
+        });
+
+        if (svg.childNodes.length > 0) {
+            layer.appendChild(svg);
+        }
+    }
+
+    renderDrawing(annotation, layer) {
+        const points = annotation.points || [];
+
+        if (
+            points.length === 0 ||
+            !this.currentViewport
+        ) {
+            return;
+        }
+
+        const svgNamespace =
+            "http://www.w3.org/2000/svg";
+
+        const viewport = this.currentViewport;
+
+        const svg = document.createElementNS(
+            svgNamespace,
+            "svg"
+        );
+
+        svg.setAttribute("width", "100%");
+        svg.setAttribute("height", "100%");
+
+        svg.setAttribute(
+            "viewBox",
+            `0 0 ${viewport.width} ${viewport.height}`
+        );
+
+        svg.setAttribute(
+            "preserveAspectRatio",
+            "none"
         );
 
         svg.style.position = "absolute";
@@ -170,7 +299,7 @@ export class PdfAnnotationRenderer {
 
         points.forEach((point, index) => {
             const viewportPoint =
-                this.currentViewport.convertToViewportPoint(
+                viewport.convertToViewportPoint(
                     point.x,
                     point.y
                 );
@@ -178,7 +307,6 @@ export class PdfAnnotationRenderer {
             if (index === 0) {
                 pathData +=
                     `M ${viewportPoint[0]} ${viewportPoint[1]}`;
-
             } else {
                 pathData +=
                     ` L ${viewportPoint[0]} ${viewportPoint[1]}`;
@@ -186,11 +314,7 @@ export class PdfAnnotationRenderer {
         });
 
         path.setAttribute("d", pathData);
-
-        path.setAttribute(
-            "fill",
-            "none"
-        );
+        path.setAttribute("fill", "none");
 
         path.setAttribute(
             "stroke",
@@ -206,21 +330,13 @@ export class PdfAnnotationRenderer {
 
         path.setAttribute(
             "stroke-width",
-            String(safeThickness * this.currentViewport.scale)
+            String(safeThickness * viewport.scale)
         );
 
-        path.setAttribute(
-            "stroke-linecap",
-            "round"
-        );
-
-        path.setAttribute(
-            "stroke-linejoin",
-            "round"
-        );
+        path.setAttribute("stroke-linecap", "round");
+        path.setAttribute("stroke-linejoin", "round");
 
         svg.appendChild(path);
-
         layer.appendChild(svg);
     }
 
@@ -289,7 +405,7 @@ export class PdfAnnotationRenderer {
         content.spellcheck = true;
         content.dataset.id = annotation.id;
 
-        content.textContent = annotation.text;
+        content.textContent = annotation.text || "";
 
         content.style.fontSize =
             annotation.fontSize * scale + "px";
@@ -306,8 +422,11 @@ export class PdfAnnotationRenderer {
         content.style.backgroundColor =
             annotation.backgroundColor || "transparent";
 
-        content.style.width = hasWidth ? "100%" : "max-content";
-        content.style.height = hasHeight ? "100%" : "auto";
+        content.style.width =
+            hasWidth ? "100%" : "max-content";
+
+        content.style.height =
+            hasHeight ? "100%" : "auto";
 
         if (annotation.doubleStrikethrough) {
             content.style.textDecorationLine = "line-through";

@@ -1,3 +1,4 @@
+import { getIcon } from "../utils/icon-utils.js";
 
 export class PdfSelectionToolbar {
 
@@ -34,43 +35,69 @@ export class PdfSelectionToolbar {
         );
     }
 
-    createButton(action, title, paths, label, onClick, extraClass = "") {
-        const button = document.createElement("button");
+    
 
-        button.type = "button";
+createButton(
+    action,
+    title,
+    paths,
+    label,
+    onClick,
+    extraClass = ""
+) {
+    const iconNames = {
+        copy: "copy",
+        highlight: "highlighter",
+        underline: "underline",
+        strikethrough: "strikethrough",
+        "double-strikethrough": "double-strikethrough",
+        remove: "trash-2",
+        "remove-highlight": "trash-2",
+        changeColor: "palette",
+        "change-highlight-color": "palette",
+        close: "x",
+        "close-highlight": "x"
+    };
 
-        button.className =
-            "tool-button pdf-selection-toolbar-button " +
-            extraClass;
+    const iconName = iconNames[action];
 
-        button.title = title;
+    const button = document.createElement("button");
 
-        button.setAttribute(
-            "aria-label",
-            title
-        );
+    button.type = "button";
 
-        button.dataset.action = action;
+    button.className =
+        "tool-button pdf-selection-toolbar-button";
 
-        button.innerHTML = `
-            <svg
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-            >
-                ${paths}
-            </svg>
-
-            <span class="pdf-selection-toolbar-label">
-                ${label}
-            </span>
-        `;
-
-        button.addEventListener("click", onClick);
-
-        return button;
+    if (extraClass) {
+        button.classList.add(extraClass);
     }
+
+    button.dataset.action = action;
+    button.title = title;
+
+    button.innerHTML = `
+        ${getIcon(iconName, {
+            size: 19,
+            className: "pdf-selection-toolbar-icon",
+            strokeWidth: 2
+        })}
+
+        <span class="pdf-selection-toolbar-label">
+            ${label}
+        </span>
+    `;
+
+    button.addEventListener("click", event => {
+        event.preventDefault();
+        event.stopPropagation();
+
+        onClick();
+    });
+
+    return button;
+}
+
+
 
     createMainToolbar() {
         this.mainToolbar =
@@ -82,87 +109,109 @@ export class PdfSelectionToolbar {
         this.showTextSelectionControls();
     }
 
-   showTextSelectionControls() {
+
+showTextSelectionControls() {
     this.selectedHighlight = null;
-    
+
     this.updateHighlightSelectionVisual();
-    
+
     this.mainToolbar.innerHTML = "";
-    
-    this.highlightColorInput = null;
-    
+
     const copyButton = this.createButton(
         "copy",
         "Copy selected text",
-        `
-            <rect x="8" y="8" width="12" height="12" rx="2"/>
-            <path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>
-        `,
+        [
+            "M8 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2",
+            "M10 2h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z"
+        ],
         "Copy",
         () => this.copySelection()
     );
-    
-    this.highlightColorInput =
-        document.createElement("input");
-    
-    this.highlightColorInput.type = "color";
-    
-    this.highlightColorInput.className =
-        "pdf-selection-highlight-color-input";
-    
-    this.highlightColorInput.value = "#ffeb3b";
-    
-    this.highlightColorInput.title =
-        "Choose highlight colour";
-    
-    this.highlightColorInput.setAttribute(
-        "aria-label",
-        "Choose highlight colour"
-    );
-    
-    this.highlightColorInput.addEventListener(
-        "change",
-        () => {
-            this.applyHighlight(
-                this.highlightColorInput.value
-            );
-        }
-    );
-    
+
     const highlightButton = this.createButton(
         "highlight",
         "Highlight selected text",
-        `
-            <path d="m9 11 4-4 7 7-4 4z"/>
-            <path d="m13 7 3-3 7 7-3 3"/>
-            <path d="m4 20 5-1-4-4z"/>
-            <path d="M3 22h18"/>
-        `,
+        [
+            "m9 11-6 6v3h9l3-3",
+            "M22 12l-4.5 4.5",
+            "M16 6l6 6",
+            "M2 22h20"
+        ],
         "Highlight",
-        () => {
-            this.highlightColorInput.click();
-        }
+        () => this.applyHighlight(
+            this.selectedHighlightColor || "#ffeb3b"
+        )
     );
-    
+
+    const underlineButton = this.createButton(
+        "underline",
+        "Underline selected text",
+        [
+            "M6 3v7a6 6 0 0 0 12 0V3",
+            "M4 21h16"
+        ],
+        "Underline",
+        () => this.applyTextMarkup("underline")
+    );
+
+    const strikeButton = this.createButton(
+        "strikethrough",
+        "Strikethrough selected text",
+        [
+            "M4 12h16",
+            "M7 5.5C7.8 4 9.5 3 12 3c3 0 5 1.5 5 3.5",
+            "M17 18.5C16.2 20 14.5 21 12 21c-3 0-5-1.5-5-3.5"
+        ],
+        "Strike",
+        () => this.applyTextMarkup("strikethrough")
+    );
+
+    const doubleStrikeButton = this.createButton(
+        "double-strikethrough",
+        "Double strikethrough selected text",
+        [
+            "M4 10h16",
+            "M4 14h16",
+            "M7 5.5C7.8 4 9.5 3 12 3c3 0 5 1.5 5 3.5",
+            "M17 18.5C16.2 20 14.5 21 12 21c-3 0-5-1.5-7-3.5"
+        ],
+        "Double",
+        () => this.applyTextMarkup("doubleStrikethrough")
+    );
+
     const closeButton = this.createButton(
         "close",
-        "Close selection",
-        `
-            <path d="m18 6-12 12"/>
-            <path d="m6 6 12 12"/>
-        `,
+        "Close selection toolbar",
+        [
+            "M18 6 6 18",
+            "M6 6l12 12"
+        ],
         "Close",
         () => this.closeSelection()
     );
-    
-    this.mainToolbar.appendChild(copyButton);
-    this.mainToolbar.appendChild(highlightButton);
-    this.mainToolbar.appendChild(closeButton);
-    
-    this.mainToolbar.appendChild(
-        this.highlightColorInput
-    );
+
+    const buttons = [
+        copyButton,
+        highlightButton,
+        underlineButton,
+        strikeButton,
+        doubleStrikeButton,
+        closeButton
+    ];
+
+    buttons.forEach(button => {
+        if (button) {
+            this.mainToolbar.appendChild(button);
+        }
+    });
+
+    if (this.highlightColorInput) {
+        this.mainToolbar.appendChild(
+            this.highlightColorInput
+        );
+    }
 }
+
 
     showHighlightControls() {
         this.mainToolbar.innerHTML = "";
@@ -248,6 +297,57 @@ export class PdfSelectionToolbar {
             this.highlightColorInput
         );
     }
+    
+applyTextMarkup(markupType) {
+    const range = this.app.selection.activeRange;
+
+    if (!range || range.collapsed) {
+        this.closeSelection();
+        return;
+    }
+
+    const pageNumber = this.app.document.currentPage;
+
+    try {
+        const annotation = this.app.annotations.addTextMarkup(
+            range,
+            pageNumber,
+            markupType,
+            "#123B78"
+        );
+
+        if (!annotation) {
+            this.app.ui.setStatus(
+                "Could not apply text formatting"
+            );
+            return;
+        }
+
+        this.app.annotations.renderPageAnnotations();
+
+        this.app.selection.clear();
+
+        this.toolbarManager.showDefault();
+
+        const messages = {
+            underline: "Text underlined",
+            strikethrough: "Text struck through",
+            doubleStrikethrough: "Double strikethrough applied"
+        };
+
+        this.app.ui.setStatus(
+            messages[markupType] || "Text formatting applied"
+        );
+
+    } catch (error) {
+        console.error("Text markup error:", error);
+
+        this.app.ui.setStatus(
+            error.message || "Could not apply text formatting"
+        );
+    }
+}
+
 
    getSelectedHighlightAnnotation() {
     if (!this.selectedHighlight) {
