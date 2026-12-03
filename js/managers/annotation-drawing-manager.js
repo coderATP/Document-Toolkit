@@ -1,4 +1,10 @@
+
 import { getIcon } from "../utils/icon-utils.js";
+import { ColorPicker } from "../components/color-picker.js";
+
+import { PdfDrawingInteractionManager } from "./pdf-drawing-interaction-manager.js";
+import { PdfDrawingSelectionManager } from "./pdf-drawing-selection-manager.js";
+import { PdfDrawingRenderer } from "./pdf-drawing-renderer.js";
 
 export class PdfAnnotationDrawingManager {
 
@@ -10,42 +16,36 @@ export class PdfAnnotationDrawingManager {
         this.penButton = null;
         this.toolbar = null;
 
+        this.selectButton = null;
         this.drawModeButton = null;
         this.eraseButton = null;
-        this.colorInput = null;
         this.closeButton = null;
 
+        this.colorPicker = null;
+        this.thicknessValue = null;
+
         this.isPenActive = false;
+        this.isSelectActive = false;
         this.isErasing = false;
-        this.isDrawing = false;
 
         this.color = "#123B78";
         this.thickness = 3;
 
-        this.activePoints = [];
-        this.previewSvg = null;
-        this.pointerId = null;
+        this.selectedDrawing = null;
 
         this.layer = null;
 
         this.previousTouchAction = "";
         this.previousPointerEvents = "";
 
+        this.interactionManager = null;
+        this.selectionManager = null;
+        this.renderer = null;
+
         this.handlePenButtonClick =
             this.handlePenButtonClick.bind(this);
-
-        this.handlePointerDown =
-            this.handlePointerDown.bind(this);
-
-        this.handlePointerMove =
-            this.handlePointerMove.bind(this);
-
-        this.handlePointerUp =
-            this.handlePointerUp.bind(this);
-
-        this.handlePointerCancel =
-            this.handlePointerCancel.bind(this);
     }
+
 
     initialize(annotations) {
         this.annotations = annotations;
@@ -59,37 +59,57 @@ export class PdfAnnotationDrawingManager {
         }
 
         this.toolbarManager = this.app.toolbarManager;
-
         this.layer = document.getElementById("annotationLayer");
         this.penButton = document.getElementById("drawButton");
 
-        if (!this.penButton || !this.layer || !this.toolbarManager) {
+        if (
+            !this.penButton ||
+            !this.layer ||
+            !this.toolbarManager
+        ) {
             console.error(
                 "Drawing manager: Required elements or toolbar manager not found."
             );
             return;
         }
 
+        this.renderer = new PdfDrawingRenderer(this);
+        this.selectionManager =
+            new PdfDrawingSelectionManager(this);
+
+        this.interactionManager =
+            new PdfDrawingInteractionManager(this);
+
         this.createToolbar();
         this.bindEvents();
-        this.bindDrawingEvents();
+
+        this.interactionManager.initialize();
     }
+
+
+    /* =====================================================
+       TOOLBAR
+    ===================================================== */
 
     createToolbar() {
         this.toolbar = document.createElement("div");
-        this.toolbar.className = "text-formatter drawing-toolbar";
+        this.toolbar.className =
+            "text-formatter drawing-toolbar";
 
-        this.createDrawingModeButton();
+        this.createSelectButton();
 
         this.addDivider();
 
+        this.createDrawingModeButton();
         this.createEraseButton();
 
         this.addDivider();
 
         this.createColorControl();
 
-        this.createThicknessControl();
+        this.toolbar.appendChild(
+            this.createThicknessControl()
+        );
 
         this.addDivider();
 
@@ -101,305 +121,405 @@ export class PdfAnnotationDrawingManager {
         );
     }
 
-    createButton(action, title, label, iconName, extraClass = "") {
-    const button = document.createElement("button");
-    
-    button.type = "button";
-    button.className =
-        "tool-button formatter-button drawing-tool-button " +
-        extraClass;
-    
-    button.title = title;
-    button.setAttribute("aria-label", title);
-    button.dataset.action = action;
-    
-    button.innerHTML = `
-        ${getIcon(iconName)}
-        <span>${label}</span>
-    `;
-    
-    return button;
-}
 
-createDrawingModeButton() {
-    const group = document.createElement("div");
-    group.className = "formatter-group";
-    
-    this.drawModeButton = this.createButton(
-        "draw",
-        "Draw with pen",
-        "Pen",
-        "pen-line"
-    );
-    
-    group.appendChild(this.drawModeButton);
-    this.toolbar.appendChild(group);
-}
+    createButton(
+        action,
+        title,
+        label,
+        iconName,
+        extraClass = ""
+    ) {
+        const button = document.createElement("button");
 
-createEraseButton() {
-    const group = document.createElement("div");
-    group.className = "formatter-group";
-    
-    this.eraseButton = this.createButton(
-        "erase",
-        "Erase individual strokes",
-        "Erase",
-        "eraser"
-    );
-    
-    group.appendChild(this.eraseButton);
-    this.toolbar.appendChild(group);
-}
+        button.type = "button";
 
-createColorControl() {
-    const group = document.createElement("div");
-    group.className = "formatter-group";
-    
-    const label = document.createElement("label");
-    label.className = "formatter-color-control";
-    label.title = "Stroke colour";
-    
-    label.innerHTML = `
-        ${getIcon("palette")}
-        <span>Colour</span>
-    `;
-    
-    this.colorInput = document.createElement("input");
-    this.colorInput.type = "color";
-    this.colorInput.value = this.color;
-    this.colorInput.setAttribute(
-        "aria-label",
-        "Stroke colour"
-    );
-    
-    this.colorInput.style.position = "absolute";
-    this.colorInput.style.width = "1px";
-    this.colorInput.style.height = "1px";
-    this.colorInput.style.opacity = "0";
-    this.colorInput.style.pointerEvents = "none";
-    
-    label.appendChild(this.colorInput);
-    
-    label.addEventListener("click", () => {
-        this.colorInput.click();
-    });
-    
-    group.appendChild(label);
-    this.toolbar.appendChild(group);
-}
+        button.className =
+            "tool-button formatter-button drawing-tool-button";
 
-createCloseButton() {
-    const group = document.createElement("div");
-    group.className = "formatter-group";
-    
-    this.closeButton = this.createButton(
-        "close-drawing",
-        "Close drawing tools",
-        "Close",
-        "x"
-    );
-    
-    group.appendChild(this.closeButton);
-    this.toolbar.appendChild(group);
-}
+        if (extraClass) {
+            button.classList.add(extraClass);
+        }
 
-    createThicknessControl() {
-    const group = document.createElement("div");
-    group.className = "formatter-group drawing-thickness-control";
+        button.title = title;
+        button.setAttribute("aria-label", title);
+        button.setAttribute("aria-pressed", "false");
+        button.dataset.action = action;
+
+        button.innerHTML = `
+            ${getIcon(iconName)}
+            <span>${label}</span>
+        `;
+
+        return button;
+    }
+
+
+    createSelectButton() {
+        const group = document.createElement("div");
+        group.className = "formatter-group";
+
+        this.selectButton = this.createButton(
+            "select-drawing",
+            "Select and edit a drawing",
+            "Select",
+            "mouse-pointer-2"
+        );
+
+        group.appendChild(this.selectButton);
+        this.toolbar.appendChild(group);
+    }
+
+
+    createDrawingModeButton() {
+        const group = document.createElement("div");
+        group.className = "formatter-group";
+
+        this.drawModeButton = this.createButton(
+            "draw",
+            "Draw with pen",
+            "Pen",
+            "pen-line"
+        );
+
+        group.appendChild(this.drawModeButton);
+        this.toolbar.appendChild(group);
+    }
+
+
+    createEraseButton() {
+        const group = document.createElement("div");
+        group.className = "formatter-group";
+
+        this.eraseButton = this.createButton(
+            "erase",
+            "Erase individual strokes",
+            "Erase",
+            "eraser"
+        );
+
+        group.appendChild(this.eraseButton);
+        this.toolbar.appendChild(group);
+    }
+
+
+    createColorControl() {
+        const group = document.createElement("div");
+
+        group.className =
+            "formatter-group drawing-color-control";
+
+        this.colorPicker = new ColorPicker({
+            color: this.color,
+            showOpacity: false,
+
+            onChange: color => {
+                this.color = color;
+
+                if (this.selectionManager.hasSelection()) {
+                    this.selectionManager.update({
+                        color
+                    });
+                }
+            }
+        });
+
+        const pickerElement = this.colorPicker.element;
+
+        pickerElement.classList.add(
+            "drawing-color-picker"
+        );
+
+        const label = document.createElement("span");
+        label.className = "drawing-color-label";
+        label.textContent = "Colour";
+
+        group.appendChild(pickerElement);
+        group.appendChild(label);
+
+        this.toolbar.appendChild(group);
+    }
+
+createThicknessControl() {
+    const container = document.createElement("div");
     
-    const label = document.createElement("span");
-    label.className = "formatter-label";
-    label.textContent = "Thickness";
+    container.className =
+        "drawing-thickness-control";
     
     const controls = document.createElement("div");
     controls.className = "drawing-thickness-controls";
     
-    const valueDisplay = document.createElement("span");
-    valueDisplay.className = "drawing-thickness-value";
-    valueDisplay.textContent = this.thickness;
+    const decreaseButton =
+        document.createElement("button");
     
-    valueDisplay.setAttribute("aria-live", "polite");
-    valueDisplay.title = "Current pen thickness";
-    
-    const decreaseButton = document.createElement("button");
     decreaseButton.type = "button";
-    decreaseButton.className = "drawing-thickness-button";
-    decreaseButton.textContent = "−";
+    decreaseButton.className =
+        "drawing-thickness-button";
+    
     decreaseButton.title = "Decrease thickness";
-    decreaseButton.setAttribute("aria-label", "Decrease thickness");
+    decreaseButton.setAttribute(
+        "aria-label",
+        "Decrease thickness"
+    );
     
-    const increaseButton = document.createElement("button");
+    decreaseButton.innerHTML = getIcon("minus");
+    
+    this.thicknessValue =
+        document.createElement("span");
+    
+    this.thicknessValue.className =
+        "drawing-thickness-value";
+    
+    const increaseButton =
+        document.createElement("button");
+    
     increaseButton.type = "button";
-    increaseButton.className = "drawing-thickness-button";
-    increaseButton.textContent = "+";
+    increaseButton.className =
+        "drawing-thickness-button";
+    
     increaseButton.title = "Increase thickness";
-    increaseButton.setAttribute("aria-label", "Increase thickness");
+    increaseButton.setAttribute(
+        "aria-label",
+        "Increase thickness"
+    );
     
-    const minThickness = 0.5;
-    const maxThickness = 10;
-    const step = 0.5;
-    const repeatDelay = 400;
-    const repeatInterval = 120;
+    increaseButton.innerHTML = getIcon("plus");
     
-    let holdTimeout = null;
-    let repeatTimer = null;
-    let activeButton = null;
+    const label = document.createElement("span");
+    label.className = "drawing-thickness-label";
+    label.textContent = "Thickness";
     
-    const updateThickness = (direction) => {
-        const nextThickness = this.thickness + direction * step;
-        
-        this.thickness = Math.min(
-            maxThickness,
-            Math.max(minThickness, nextThickness)
-        );
-        
-        this.thickness = Math.round(this.thickness * 10) / 10;
-        
-        valueDisplay.textContent = this.thickness;
-    };
-    
-    const stopHolding = () => {
-        clearTimeout(holdTimeout);
-        clearInterval(repeatTimer);
-        
-        holdTimeout = null;
-        repeatTimer = null;
-        activeButton = null;
-    };
-    
-    const startHolding = (button, direction) => {
-        stopHolding();
-        
-        activeButton = button;
-        
-        // Apply one adjustment immediately.
-        updateThickness(direction);
-        
-        // Begin gradual adjustment while the button is held.
-        holdTimeout = setTimeout(() => {
-            repeatTimer = setInterval(() => {
-                updateThickness(direction);
-            }, repeatInterval);
-        }, repeatDelay);
-    };
+    this.updateThicknessDisplay();
     
     const bindHoldEvents = (button, direction) => {
-        button.addEventListener("pointerdown", (event) => {
+        
+        button.addEventListener("pointerdown", event => {
             event.preventDefault();
             
-            button.setPointerCapture(event.pointerId);
-            startHolding(button, direction);
+            if (button.setPointerCapture) {
+                try {
+                    button.setPointerCapture(event.pointerId);
+                } catch (error) {
+                    // Continue without pointer capture.
+                }
+            }
+            
+            this.startThicknessChange(direction);
         });
         
-        button.addEventListener("pointerup", stopHolding);
-        button.addEventListener("pointercancel", stopHolding);
-        button.addEventListener("lostpointercapture", stopHolding);
+        button.addEventListener("pointerup", () => {
+            this.stopThicknessChange();
+        });
         
-        button.addEventListener("contextmenu", (event) => {
-            event.preventDefault();
+        button.addEventListener("pointercancel", () => {
+            this.stopThicknessChange();
+        });
+        
+        button.addEventListener("lostpointercapture", () => {
+            this.stopThicknessChange();
+        });
+        
+        // Support keyboard activation.
+        button.addEventListener("click", event => {
+            if (event.detail === 0) {
+                this.changeThickness(direction);
+            }
         });
     };
     
     bindHoldEvents(decreaseButton, -1);
     bindHoldEvents(increaseButton, 1);
     
-    controls.appendChild(decreaseButton);
-    controls.appendChild(valueDisplay);
-    controls.appendChild(increaseButton);
+    controls.append(
+        decreaseButton,
+        this.thicknessValue,
+        increaseButton
+    );
     
-    group.appendChild(controls);
-    group.appendChild(label);
+    // Controls first, label underneath.
+    container.append(controls, label);
     
-    this.toolbar.appendChild(group);
+    return container;
 }
+
+startThicknessChange(direction) {
+    this.stopThicknessChange();
+
+    this.thicknessHoldDirection = direction;
+    this.thicknessHoldStartedAt = Date.now();
+
+    // Change immediately on initial press.
+    const changed = this.changeThickness(direction);
+
+    if (!changed) {
+        return;
+    }
+
+    // Start gradual repetition after a short delay.
+    this.scheduleThicknessChange(350);
+}
+
+
+scheduleThicknessChange(delay) {
+    this.stopThicknessTimer();
+
+    this.thicknessHoldTimer = setTimeout(() => {
+
+        const changed = this.changeThickness(
+            this.thicknessHoldDirection
+        );
+
+        if (!changed) {
+            this.stopThicknessChange();
+            return;
+        }
+
+        const elapsed =
+            Date.now() - this.thicknessHoldStartedAt;
+
+        let nextDelay;
+
+        if (elapsed < 1000) {
+            nextDelay = 130;
+        } else if (elapsed < 2000) {
+            nextDelay = 85;
+        } else {
+            nextDelay = 45;
+        }
+
+        this.scheduleThicknessChange(nextDelay);
+
+    }, delay);
+}
+
+
+stopThicknessTimer() {
+    if (this.thicknessHoldTimer) {
+        clearTimeout(this.thicknessHoldTimer);
+        this.thicknessHoldTimer = null;
+    }
+}
+
+
+stopThicknessChange() {
+    this.stopThicknessTimer();
+
+    this.thicknessHoldDirection = 0;
+    this.thicknessHoldStartedAt = 0;
+}
+  changeThickness(direction) {
+    const step = 0.5;
+
+    const nextThickness =
+        this.thickness + (direction * step);
+
+    const clampedThickness = Math.min(
+        10,
+        Math.max(0.5, nextThickness)
+    );
+
+    this.thickness =
+        Math.round(clampedThickness * 2) / 2;
+
+    this.updateThicknessDisplay();
+
+    if (
+        this.selectionManager &&
+        this.selectionManager.hasSelection()
+    ) {
+        const viewport =
+            this.annotations.getCurrentViewport();
+
+        if (viewport) {
+            this.selectionManager.update({
+                thickness:
+                    this.thickness / viewport.scale
+            });
+        }
+    }
+
+    return this.thickness;
+} 
+
+
+    updateThicknessDisplay() {
+    if (this.thicknessValue) {
+        this.thicknessValue.textContent =
+            `${this.thickness.toFixed(1)}px`;
+    }
+}
+
+
+    createCloseButton() {
+        const group = document.createElement("div");
+        group.className = "formatter-group";
+
+        this.closeButton = this.createButton(
+            "close-drawing",
+            "Close drawing tools",
+            "Close",
+            "x"
+        );
+
+        group.appendChild(this.closeButton);
+        this.toolbar.appendChild(group);
+    }
+
 
     addDivider() {
         const divider = document.createElement("div");
-
         divider.className = "formatter-divider";
 
         this.toolbar.appendChild(divider);
     }
 
+
+    /* =====================================================
+       TOOLBAR EVENTS
+    ===================================================== */
+
     bindEvents() {
-    this.penButton.addEventListener(
-        "click",
-        this.handlePenButtonClick
-    );
-    
-    this.drawModeButton.addEventListener(
-        "click",
-        () => {
-            this.activatePen();
-        }
-    );
-    
-    this.eraseButton.addEventListener(
-        "click",
-        () => {
-            this.activateEraser();
-        }
-    );
-    
-    this.colorInput.addEventListener(
-        "input",
-        () => {
-            this.color = this.colorInput.value;
-        }
-    );
-    
-    this.closeButton.addEventListener(
-        "click",
-        () => {
-            this.closeDrawingMode();
-        }
-    );
-    
-    this.toolbar.addEventListener(
-        "pointerdown",
-        event => {
-            event.stopPropagation();
-        }
-    );
-}
+        this.penButton.addEventListener(
+            "click",
+            this.handlePenButtonClick
+        );
+
+        this.selectButton.addEventListener(
+            "click",
+            () => this.activateSelect()
+        );
+
+        this.drawModeButton.addEventListener(
+            "click",
+            () => this.activatePen()
+        );
+
+        this.eraseButton.addEventListener(
+            "click",
+            () => this.activateEraser()
+        );
+
+        this.closeButton.addEventListener(
+            "click",
+            () => this.closeDrawingMode()
+        );
+
+        this.toolbar.addEventListener(
+            "pointerdown",
+            event => event.stopPropagation()
+        );
+    }
+
 
     handlePenButtonClick() {
         this.toggleDrawingMode();
     }
 
-    bindDrawingEvents() {
-        this.layer.addEventListener(
-            "pointerdown",
-            this.handlePointerDown,
-            true
-        );
-
-        this.layer.addEventListener(
-            "pointermove",
-            this.handlePointerMove,
-            true
-        );
-
-        this.layer.addEventListener(
-            "pointerup",
-            this.handlePointerUp,
-            true
-        );
-
-        this.layer.addEventListener(
-            "pointercancel",
-            this.handlePointerCancel,
-            true
-        );
-
-        this.layer.addEventListener(
-            "lostpointercapture",
-            this.handlePointerCancel
-        );
-    }
 
     toggleDrawingMode() {
-        if (this.isPenActive) {
+        if (
+            this.toolbarManager.getActiveMode() ===
+            "drawing-tools"
+        ) {
             this.closeDrawingMode();
             return;
         }
@@ -407,8 +527,12 @@ createCloseButton() {
         this.activatePen();
     }
 
-    activatePen() {
-        if (!this.isPenActive) {
+
+    prepareDrawingMode() {
+        if (
+            !this.isPenActive &&
+            !this.isSelectActive
+        ) {
             this.previousTouchAction =
                 this.layer.style.touchAction;
 
@@ -416,10 +540,7 @@ createCloseButton() {
                 this.layer.style.pointerEvents;
         }
 
-        this.isPenActive = true;
-        this.isErasing = false;
-
-        this.cancelCurrentStroke();
+        this.interactionManager.cancelCurrentStroke();
 
         if (this.app.selection) {
             this.app.selection.clear();
@@ -428,6 +549,35 @@ createCloseButton() {
         if (this.app.formatter) {
             this.app.formatter.hide();
         }
+    }
+
+
+  activateSelect() {
+    this.prepareDrawingMode();
+    
+    this.isPenActive = false;
+    this.isErasing = false;
+    this.isSelectActive = true;
+    
+    if (this.layer) {
+        this.layer.style.touchAction = "none";
+        this.layer.style.pointerEvents = "auto";
+    }
+    
+    this.updateToolbarState();
+    
+    this.toolbarManager.showMode("drawing-tools");
+}
+
+
+    activatePen() {
+        this.prepareDrawingMode();
+
+        this.selectionManager.deselect();
+
+        this.isSelectActive = false;
+        this.isPenActive = true;
+        this.isErasing = false;
 
         this.layer.style.touchAction = "none";
         this.layer.style.pointerEvents = "auto";
@@ -437,19 +587,27 @@ createCloseButton() {
         this.toolbarManager.showMode("drawing-tools");
     }
 
-    activateEraser() {
-        if (!this.isPenActive) {
-            this.activatePen();
-        }
 
+    activateEraser() {
+        this.prepareDrawingMode();
+
+        this.selectionManager.deselect();
+
+        this.isSelectActive = false;
+        this.isPenActive = true;
         this.isErasing = true;
 
-        this.cancelCurrentStroke();
+        this.layer.style.touchAction = "none";
+        this.layer.style.pointerEvents = "auto";
 
         this.updateToolbarState();
+
+        this.toolbarManager.showMode("drawing-tools");
     }
 
+
     closeDrawingMode() {
+        this.selectionManager.deselect();
         this.deactivate();
 
         if (
@@ -460,11 +618,13 @@ createCloseButton() {
         }
     }
 
+
     deactivate() {
         this.isPenActive = false;
+        this.isSelectActive = false;
         this.isErasing = false;
 
-        this.cancelCurrentStroke();
+        this.interactionManager.cancelCurrentStroke();
 
         if (this.layer) {
             this.layer.style.touchAction =
@@ -477,508 +637,87 @@ createCloseButton() {
         this.updateToolbarState();
     }
 
+
     updateToolbarState() {
-        if (!this.drawModeButton || !this.eraseButton) {
-            return;
-        }
+        const states = [
+            [this.selectButton, this.isSelectActive],
+            [
+                this.drawModeButton,
+                this.isPenActive && !this.isErasing
+            ],
+            [
+                this.eraseButton,
+                this.isPenActive && this.isErasing
+            ]
+        ];
 
-        this.drawModeButton.classList.toggle(
-            "active",
-            this.isPenActive && !this.isErasing
-        );
+        states.forEach(([button, active]) => {
+            if (!button) {
+                return;
+            }
 
-        this.eraseButton.classList.toggle(
-            "active",
-            this.isPenActive && this.isErasing
-        );
+            button.classList.toggle("active", active);
+
+            button.setAttribute(
+                "aria-pressed",
+                String(active)
+            );
+        });
 
         if (this.penButton) {
             this.penButton.classList.toggle(
                 "active",
-                this.isPenActive
+                this.isPenActive || this.isSelectActive
             );
         }
     }
+
+
+    /* =====================================================
+       COORDINATES AND RENDERING
+    ===================================================== */
 
     getCurrentPage() {
         return this.annotations.currentPage;
     }
 
+
     getCurrentViewport() {
         return this.annotations.getCurrentViewport();
     }
 
-    getPointerPosition(event) {
-        const viewport = this.getCurrentViewport();
-
-        if (!viewport) {
-            return null;
-        }
-
-        const rect = this.layer.getBoundingClientRect();
-
-        const x = event.clientX - rect.left;
-        const y = event.clientY - rect.top;
-
-        const pdfPoint = viewport.convertToPdfPoint(x, y);
-
-        return {
-            x: pdfPoint[0],
-            y: pdfPoint[1]
-        };
-    }
-
-    handlePointerDown(event) {
-        if (
-            !this.isPenActive ||
-            !this.app.document.pdfDocument
-        ) {
-            return;
-        }
-
-        if (
-            event.button !== 0 &&
-            event.pointerType === "mouse"
-        ) {
-            return;
-        }
-
-        if (
-            event.target.closest(
-                "button, input, label, .pdf-text-move, .pdf-text-resize, .pdf-text-rotate"
-            )
-        ) {
-            return;
-        }
-
-        event.preventDefault();
-        event.stopPropagation();
-
-        const point = this.getPointerPosition(event);
-
-        if (!point) {
-            return;
-        }
-
-        if (this.isErasing) {
-            this.eraseStrokeAt(point);
-            return;
-        }
-
-        if (this.app.selection) {
-            this.app.selection.clear();
-        }
-
-        this.isDrawing = true;
-        this.pointerId = event.pointerId;
-        this.activePoints = [point];
-
-        try {
-            this.layer.setPointerCapture(event.pointerId);
-        } catch (error) {
-            // Continue without pointer capture if unavailable.
-        }
-
-        this.createPreview();
-        this.updatePreview();
-    }
-
-    handlePointerMove(event) {
-        if (
-            !this.isDrawing ||
-            event.pointerId !== this.pointerId
-        ) {
-            return;
-        }
-
-        event.preventDefault();
-        event.stopPropagation();
-
-        const point = this.getPointerPosition(event);
-
-        if (!point) {
-            return;
-        }
-
-        const previous =
-            this.activePoints[this.activePoints.length - 1];
-
-        const dx = point.x - previous.x;
-        const dy = point.y - previous.y;
-
-        if (Math.hypot(dx, dy) < 0.5) {
-            return;
-        }
-
-        this.activePoints.push(point);
-
-        this.updatePreview();
-    }
-
-    handlePointerUp(event) {
-        if (
-            !this.isDrawing ||
-            event.pointerId !== this.pointerId
-        ) {
-            return;
-        }
-
-        event.preventDefault();
-        event.stopPropagation();
-
-        this.finishCurrentStroke();
-    }
-
-    handlePointerCancel(event) {
-        if (
-            this.isDrawing &&
-            (
-                this.pointerId === null ||
-                event.pointerId === this.pointerId
-            )
-        ) {
-            this.cancelCurrentStroke();
-        }
-    }
-
-    finishCurrentStroke() {
-        if (
-            !this.isDrawing ||
-            this.activePoints.length === 0
-        ) {
-            this.cancelCurrentStroke();
-            return;
-        }
-
-        const pageNumber = this.getCurrentPage();
-        const viewport = this.getCurrentViewport();
-
-        if (!pageNumber || !viewport) {
-            this.cancelCurrentStroke();
-            return;
-        }
-
-        const points = [...this.activePoints];
-
-        const pdfThickness =
-            this.thickness / viewport.scale;
-
-        this.annotations.addAnnotation(
-            pageNumber,
-            {
-                type: "drawing",
-                points,
-                color: this.color,
-                thickness: pdfThickness,
-                opacity: 1
-            }
-        );
-
-        this.cancelCurrentStroke();
-
-        this.renderDrawingAnnotations();
-    }
-
-    cancelCurrentStroke() {
-        this.isDrawing = false;
-
-        if (
-            this.pointerId !== null &&
-            this.layer
-        ) {
-            try {
-                if (
-                    this.layer.hasPointerCapture(
-                        this.pointerId
-                    )
-                ) {
-                    this.layer.releasePointerCapture(
-                        this.pointerId
-                    );
-                }
-            } catch (error) {
-                // Ignore unavailable pointer capture.
-            }
-        }
-
-        this.pointerId = null;
-        this.activePoints = [];
-
-        if (this.previewSvg) {
-            this.previewSvg.remove();
-            this.previewSvg = null;
-        }
-    }
-
-    createPreview() {
-        this.previewSvg = document.createElementNS(
-            "http://www.w3.org/2000/svg",
-            "svg"
-        );
-
-        this.previewSvg.style.position = "absolute";
-        this.previewSvg.style.left = "0";
-        this.previewSvg.style.top = "0";
-        this.previewSvg.style.width = "100%";
-        this.previewSvg.style.height = "100%";
-        this.previewSvg.style.overflow = "visible";
-        this.previewSvg.style.pointerEvents = "none";
-        this.previewSvg.style.zIndex = "10";
-
-        const path = document.createElementNS(
-            "http://www.w3.org/2000/svg",
-            "path"
-        );
-
-        path.setAttribute("fill", "none");
-        path.setAttribute("stroke", this.color);
-        path.setAttribute(
-            "stroke-width",
-            String(this.thickness)
-        );
-        path.setAttribute("stroke-linecap", "round");
-        path.setAttribute("stroke-linejoin", "round");
-
-        this.previewSvg.appendChild(path);
-
-        this.layer.appendChild(this.previewSvg);
-    }
-
-    updatePreview() {
-        if (
-            !this.previewSvg ||
-            this.activePoints.length === 0
-        ) {
-            return;
-        }
-
-        const viewport = this.getCurrentViewport();
-
-        if (!viewport) {
-            return;
-        }
-
-        const screenPoints = this.activePoints.map(point => {
-            return viewport.convertToViewportPoint(
-                point.x,
-                point.y
-            );
-        });
-
-        let pathData = "";
-
-        screenPoints.forEach((point, index) => {
-            pathData +=
-                (index === 0 ? "M" : "L") +
-                point[0] +
-                " " +
-                point[1] +
-                " ";
-        });
-
-        const path = this.previewSvg.querySelector("path");
-
-        path.setAttribute("d", pathData);
-        path.setAttribute("stroke", this.color);
-        path.setAttribute(
-            "stroke-width",
-            String(this.thickness)
-        );
-    }
 
     renderDrawingAnnotations() {
-        if (!this.layer) {
-            return;
-        }
-
-        this.layer
-            .querySelectorAll(".pdf-drawing-annotation")
-            .forEach(element => element.remove());
-
-        const viewport = this.getCurrentViewport();
-        const pageNumber = this.getCurrentPage();
-
-        if (!viewport || !pageNumber) {
-            return;
-        }
-
-        const annotations =
-            this.annotations.getPageAnnotations(pageNumber);
-
-        annotations.forEach(annotation => {
-            if (
-                annotation.type !== "drawing" ||
-                !Array.isArray(annotation.points) ||
-                annotation.points.length === 0
-            ) {
-                return;
-            }
-
-            const svg = document.createElementNS(
-                "http://www.w3.org/2000/svg",
-                "svg"
-            );
-
-            svg.classList.add("pdf-drawing-annotation");
-            svg.dataset.id = annotation.id;
-
-            svg.style.position = "absolute";
-            svg.style.left = "0";
-            svg.style.top = "0";
-            svg.style.width = "100%";
-            svg.style.height = "100%";
-            svg.style.overflow = "visible";
-            svg.style.pointerEvents = "none";
-            svg.style.zIndex = "2";
-
-            const path = document.createElementNS(
-                "http://www.w3.org/2000/svg",
-                "path"
-            );
-
-            let pathData = "";
-
-            annotation.points.forEach((point, index) => {
-                const screenPoint =
-                    viewport.convertToViewportPoint(
-                        point.x,
-                        point.y
-                    );
-
-                pathData +=
-                    (index === 0 ? "M" : "L") +
-                    screenPoint[0] +
-                    " " +
-                    screenPoint[1] +
-                    " ";
-            });
-
-            path.setAttribute("d", pathData);
-            path.setAttribute(
-                "fill",
-                "none"
-            );
-
-            path.setAttribute(
-                "stroke",
-                annotation.color || "#123B78"
-            );
-
-            path.setAttribute(
-                "stroke-width",
-                String(
-                    (annotation.thickness || 3) *
-                    viewport.scale
-                )
-            );
-
-            path.setAttribute("stroke-linecap", "round");
-            path.setAttribute("stroke-linejoin", "round");
-
-            path.setAttribute(
-                "opacity",
-                String(annotation.opacity ?? 1)
-            );
-
-            svg.appendChild(path);
-            this.layer.appendChild(svg);
-        });
-    }
-
-    eraseStrokeAt(point) {
-        const pageNumber = this.getCurrentPage();
-        const viewport = this.getCurrentViewport();
-
-        if (!pageNumber || !viewport) {
-            return;
-        }
-
-        const annotations =
-            this.annotations.getPageAnnotations(pageNumber);
-
-        const tolerance = 10 / viewport.scale;
-
-        const drawings = annotations.filter(annotation => {
-            return annotation.type === "drawing";
-        });
-
-        for (let i = drawings.length - 1; i >= 0; i--) {
-            const annotation = drawings[i];
-
-            if (
-                this.distanceToStroke(
-                    point,
-                    annotation.points
-                ) <= tolerance
-            ) {
-                this.annotations.removeAnnotation(
-                    pageNumber,
-                    annotation.id
-                );
-
-                this.renderDrawingAnnotations();
-
-                return;
-            }
+        if (this.renderer) {
+            this.renderer.render();
         }
     }
 
-    distanceToStroke(point, points) {
-        if (
-            !Array.isArray(points) ||
-            points.length === 0
-        ) {
-            return Infinity;
+
+    /* =====================================================
+       CLEANUP
+    ===================================================== */
+
+    destroyColorPicker() {
+        if (!this.colorPicker) {
+            return;
         }
 
-        if (points.length === 1) {
-            return Math.hypot(
-                point.x - points[0].x,
-                point.y - points[0].y
-            );
-        }
-
-        let minimumDistance = Infinity;
-
-        for (let i = 0; i < points.length - 1; i++) {
-            const start = points[i];
-            const end = points[i + 1];
-
-            const dx = end.x - start.x;
-            const dy = end.y - start.y;
-
-            const lengthSquared = dx * dx + dy * dy;
-
-            let t = 0;
-
-            if (lengthSquared > 0) {
-                t = (
-                    (point.x - start.x) * dx +
-                    (point.y - start.y) * dy
-                ) / lengthSquared;
-            }
-
-            t = Math.max(0, Math.min(1, t));
-
-            const closestX = start.x + t * dx;
-            const closestY = start.y + t * dy;
-
-            const distance = Math.hypot(
-                point.x - closestX,
-                point.y - closestY
-            );
-
-            minimumDistance = Math.min(
-                minimumDistance,
-                distance
-            );
-        }
-
-        return minimumDistance;
+        this.colorPicker.destroy();
+        this.colorPicker = null;
     }
+
 
     destroy() {
         this.closeDrawingMode();
+
+        if (this.interactionManager) {
+            this.interactionManager.destroy();
+        }
+
+        if (this.selectionManager) {
+            this.selectionManager.deselect();
+        }
 
         if (this.penButton) {
             this.penButton.removeEventListener(
@@ -986,41 +725,12 @@ createCloseButton() {
                 this.handlePenButtonClick
             );
         }
-
-        if (this.layer) {
-            this.layer.removeEventListener(
-                "pointerdown",
-                this.handlePointerDown,
-                true
-            );
-
-            this.layer.removeEventListener(
-                "pointermove",
-                this.handlePointerMove,
-                true
-            );
-
-            this.layer.removeEventListener(
-                "pointerup",
-                this.handlePointerUp,
-                true
-            );
-
-            this.layer.removeEventListener(
-                "pointercancel",
-                this.handlePointerCancel,
-                true
-            );
-
-            this.layer.removeEventListener(
-                "lostpointercapture",
-                this.handlePointerCancel
-            );
-        }
+        this.stopThicknessChange(); 
+        this.destroyColorPicker();
 
         if (this.toolbar) {
             this.toolbar.remove();
+            this.toolbar = null;
         }
     }
-
 }

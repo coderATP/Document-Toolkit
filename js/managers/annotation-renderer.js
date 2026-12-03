@@ -21,51 +21,68 @@ export class PdfAnnotationRenderer {
     }
 
     renderPageAnnotations() {
-        const layer =
-            this.app.ui.elements.annotationLayer;
-
-        if (
-            !layer ||
-            this.currentPage !== this.app.document.currentPage ||
-            !this.currentViewport
-        ) {
+    const layer =
+        this.app.ui.elements.annotationLayer;
+    
+    if (
+        !layer ||
+        this.currentPage !== this.app.document.currentPage ||
+        !this.currentViewport
+    ) {
+        return;
+    }
+    
+    // Clear only elements owned by this renderer.
+    layer.querySelectorAll(
+        ".pdf-text-highlight, " +
+        ".pdf-text-markup-annotation, " +
+        ".pdf-text-annotation"
+    ).forEach(element => {
+        element.remove();
+    });
+    
+    const annotations = this.getPageAnnotations(
+        this.currentPage
+    );
+    
+    const scale = this.currentViewport.scale || 1;
+    
+    // Render text and highlight annotations.
+    annotations.forEach(annotation => {
+        
+        if (annotation.type === "highlight") {
+            this.renderHighlight(annotation, layer);
             return;
         }
-
-        layer.innerHTML = "";
-
-        const annotations = this.getPageAnnotations(
-            this.currentPage
-        );
-
-        const scale = this.currentViewport.scale || 1;
-
-        annotations.forEach(annotation => {
-
-            if (annotation.type === "highlight") {
-                this.renderHighlight(annotation, layer);
-                return;
-            }
-
-            if (annotation.type === "textMarkup") {
-                this.renderTextMarkup(annotation, layer);
-                return;
-            }
-
-            if (annotation.type === "drawing") {
-                this.renderDrawing(annotation, layer);
-                return;
-            }
-
-            if (annotation.type === "text") {
-                this.renderTextAnnotation(
-                    annotation,
-                    layer,
-                    scale
-                );
-            }
-        });
+        
+        if (annotation.type === "textMarkup") {
+            this.renderTextMarkup(annotation, layer);
+            return;
+        }
+        
+        if (annotation.type === "text") {
+            this.renderTextAnnotation(
+                annotation,
+                layer,
+                scale
+            );
+        }
+    });
+    
+    // Specialized renderers own their respective annotations.
+    if (this.drawingManager?.renderer) {
+        this.drawingManager.renderer.render();
     }
+    
+    if (this.shapeManager?.renderer) {
+        this.shapeManager.renderer.render();
+    }
+    
+    // Shape selection controls are also owned by Shape Manager.
+    if (this.shapeManager) {
+        this.shapeManager.renderSelectionControls();
+    }
+}
 
     renderHighlight(annotation, layer) {
         const highlightColor =
@@ -156,9 +173,11 @@ export class PdfAnnotationRenderer {
         const scale = viewport.scale || 1;
 
         const svg = document.createElementNS(
-            svgNamespace,
-            "svg"
-        );
+    svgNamespace,
+    "svg"
+);
+
+svg.classList.add("pdf-text-markup-annotation");
 
         svg.setAttribute("width", "100%");
         svg.setAttribute("height", "100%");
@@ -249,96 +268,8 @@ export class PdfAnnotationRenderer {
         }
     }
 
-    renderDrawing(annotation, layer) {
-        const points = annotation.points || [];
+    
 
-        if (
-            points.length === 0 ||
-            !this.currentViewport
-        ) {
-            return;
-        }
-
-        const svgNamespace =
-            "http://www.w3.org/2000/svg";
-
-        const viewport = this.currentViewport;
-
-        const svg = document.createElementNS(
-            svgNamespace,
-            "svg"
-        );
-
-        svg.setAttribute("width", "100%");
-        svg.setAttribute("height", "100%");
-
-        svg.setAttribute(
-            "viewBox",
-            `0 0 ${viewport.width} ${viewport.height}`
-        );
-
-        svg.setAttribute(
-            "preserveAspectRatio",
-            "none"
-        );
-
-        svg.style.position = "absolute";
-        svg.style.left = "0";
-        svg.style.top = "0";
-        svg.style.width = "100%";
-        svg.style.height = "100%";
-        svg.style.overflow = "visible";
-        svg.style.pointerEvents = "none";
-
-        const path = document.createElementNS(
-            svgNamespace,
-            "path"
-        );
-
-        let pathData = "";
-
-        points.forEach((point, index) => {
-            const viewportPoint =
-                viewport.convertToViewportPoint(
-                    point.x,
-                    point.y
-                );
-
-            if (index === 0) {
-                pathData +=
-                    `M ${viewportPoint[0]} ${viewportPoint[1]}`;
-            } else {
-                pathData +=
-                    ` L ${viewportPoint[0]} ${viewportPoint[1]}`;
-            }
-        });
-
-        path.setAttribute("d", pathData);
-        path.setAttribute("fill", "none");
-
-        path.setAttribute(
-            "stroke",
-            annotation.color || "#123B78"
-        );
-
-        const thickness = Number(annotation.thickness);
-
-        const safeThickness =
-            Number.isFinite(thickness) && thickness > 0
-                ? thickness
-                : 3;
-
-        path.setAttribute(
-            "stroke-width",
-            String(safeThickness * viewport.scale)
-        );
-
-        path.setAttribute("stroke-linecap", "round");
-        path.setAttribute("stroke-linejoin", "round");
-
-        svg.appendChild(path);
-        layer.appendChild(svg);
-    }
 
     renderTextAnnotation(annotation, layer, scale) {
         const point = this.currentViewport.convertToViewportPoint(

@@ -1,5 +1,6 @@
 
 import { getIcon } from "../utils/icon-utils.js";
+import { ColorPicker } from "../components/color-picker.js";
 
 export class PdfTextFormatter {
 
@@ -11,13 +12,19 @@ export class PdfTextFormatter {
         this.toolbar = null;
 
         this.fontSizeInput = null;
+
         this.textColorInput = null;
+        this.textColorPicker = null;
+
         this.backgroundColorInput = null;
+        this.backgroundColorPicker = null;
 
         this.clearBackgroundButton = null;
         this.deleteButton = null;
 
         this.formatButtons = {};
+
+        this.defaultBackgroundColor = "#ffff00";
 
         this.createToolbar();
         this.bindEvents();
@@ -124,31 +131,39 @@ export class PdfTextFormatter {
         group.className = "formatter-group";
 
         const control = document.createElement("div");
-
         control.className = "formatter-color-control";
         control.title = "Text colour";
 
-        control.innerHTML = `
-            ${getIcon("palette", {
-                size: 19,
-                strokeWidth: 2
-            })}
-            <span>Text Colour</span>
-        `;
-
         this.textColorInput = document.createElement("input");
-        this.textColorInput.type = "color";
-        this.textColorInput.className = "formatter-text-color";
-
-        this.textColorInput.setAttribute(
-            "aria-label",
-            "Choose text colour"
-        );
+        this.textColorInput.type = "hidden";
 
         this.textColorInput.value =
             this.app.ui.elements.textColor?.value || "#000000";
 
+        this.textColorPicker = new ColorPicker({
+            color: this.textColorInput.value,
+            showOpacity: false,
+
+            onChange: color => {
+                this.textColorInput.value = color;
+
+                this.app.ui.elements.textColor.value = color;
+
+                if (this.app.annotations.selectedId !== null) {
+                    this.app.annotations.setSelectedTextColor(
+                        color
+                    );
+                }
+            }
+        });
+
+        const label = document.createElement("span");
+        label.textContent = "Text Colour";
+
+        control.appendChild(this.textColorPicker.element);
+        control.appendChild(label);
         control.appendChild(this.textColorInput);
+
         group.appendChild(control);
 
         this.toolbar.appendChild(group);
@@ -159,46 +174,54 @@ export class PdfTextFormatter {
         group.className = "formatter-group";
 
         const control = document.createElement("div");
-
         control.className = "formatter-color-control";
         control.title = "Background colour";
 
-        control.innerHTML = `
-            ${getIcon("paintbrush", {
-                size: 19,
-                strokeWidth: 2
-            })}
-            <span>BG Colour</span>
-        `;
+        this.backgroundColorInput = document.createElement("input");
+        this.backgroundColorInput.type = "hidden";
+        this.backgroundColorInput.value =
+            this.defaultBackgroundColor;
 
-        this.backgroundColorInput =
-            document.createElement("input");
+        this.backgroundColorPicker = new ColorPicker({
+            color: this.defaultBackgroundColor,
+            showOpacity: false,
 
-        this.backgroundColorInput.type = "color";
+            onChange: color => {
+                this.backgroundColorInput.value = color;
 
-        this.backgroundColorInput.className =
-            "formatter-background-color";
+                if (this.app.annotations.selectedId === null) {
+                    return;
+                }
 
-        this.backgroundColorInput.setAttribute(
-            "aria-label",
-            "Choose background colour"
-        );
+                this.app.annotations.setSelectedBackgroundColor(
+                    color
+                );
+            }
+        });
 
-        this.backgroundColorInput.value = "#ffff00";
+        const label = document.createElement("span");
+        label.textContent = "BG Colour";
 
+        control.appendChild(this.backgroundColorPicker.element);
+        control.appendChild(label);
         control.appendChild(this.backgroundColorInput);
-        group.appendChild(control);
 
-        this.toolbar.appendChild(group);
+        group.appendChild(control);
 
         this.clearBackgroundButton = this.createButton(
             "clear-background",
-            "Clear background",
+            "Clear text background",
             "Clear BG",
             "eraser"
         );
 
+        this.clearBackgroundButton.classList.add(
+            "formatter-clear-background"
+        );
+
         group.appendChild(this.clearBackgroundButton);
+
+        this.toolbar.appendChild(group);
     }
 
     createFormattingControls() {
@@ -333,7 +356,8 @@ export class PdfTextFormatter {
 
             if (
                 !Number.isFinite(fontSize) ||
-                fontSize <= 0
+                fontSize <= 0 ||
+                this.app.annotations.selectedId === null
             ) {
                 return;
             }
@@ -345,24 +369,13 @@ export class PdfTextFormatter {
             this.syncSelection();
         });
 
-        this.textColorInput.addEventListener("input", () => {
-            this.app.annotations.setSelectedTextColor(
-                this.textColorInput.value
-            );
-        });
-
-        this.backgroundColorInput.addEventListener(
-            "input",
-            () => {
-                this.app.annotations.setSelectedBackgroundColor(
-                    this.backgroundColorInput.value
-                );
-            }
-        );
-
         this.clearBackgroundButton.addEventListener(
             "click",
             () => {
+                if (this.app.annotations.selectedId === null) {
+                    return;
+                }
+
                 this.app.annotations.setSelectedBackgroundColor(
                     "transparent"
                 );
@@ -380,6 +393,10 @@ export class PdfTextFormatter {
         );
 
         this.deleteButton.addEventListener("click", () => {
+            if (this.app.annotations.selectedId === null) {
+                return;
+            }
+
             this.app.annotations.deleteSelected();
             this.hide();
         });
@@ -427,12 +444,22 @@ export class PdfTextFormatter {
 
         if (this.isValidColor(annotation.color)) {
             this.textColorInput.value = annotation.color;
+
+            this.textColorPicker.setColor(
+                annotation.color
+            );
         }
 
-        if (this.isValidColor(annotation.backgroundColor)) {
-            this.backgroundColorInput.value =
-                annotation.backgroundColor;
-        }
+        const backgroundColor =
+            this.isValidColor(annotation.backgroundColor)
+                ? annotation.backgroundColor
+                : this.defaultBackgroundColor;
+
+        this.backgroundColorInput.value = backgroundColor;
+
+        this.backgroundColorPicker.setColor(
+            backgroundColor
+        );
 
         Object.entries(this.formatButtons).forEach(
             ([format, button]) => {
@@ -474,8 +501,19 @@ export class PdfTextFormatter {
     destroy() {
         this.hide();
 
+        if (this.textColorPicker) {
+            this.textColorPicker.destroy();
+            this.textColorPicker = null;
+        }
+
+        if (this.backgroundColorPicker) {
+            this.backgroundColorPicker.destroy();
+            this.backgroundColorPicker = null;
+        }
+
         if (this.toolbar) {
             this.toolbar.remove();
+            this.toolbar = null;
         }
     }
 }

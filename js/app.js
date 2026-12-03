@@ -39,6 +39,13 @@ import { PdfAnnotationResizeManager } from "./managers/annotation-resize-manager
 import { PdfPagePanManager } from "./managers/page-pan-manager.js";
 
 import { PdfOperations } from "./operations.js";
+import {
+    PdfTextExtractionManager
+} from "./managers/pdf-text-extraction-manager.js";
+
+import {
+    PdfExistingTextEditor
+} from "./managers/pdf-existing-text-editor.js";
 
 export class PdfEditorApp {
 
@@ -57,10 +64,10 @@ export class PdfEditorApp {
     
     this.textLayer =
         new PdfTextLayerManager(this);
-    
+    this.textExtraction =
+    new PdfTextExtractionManager(this);
     this.selection =
         new PdfSelectionManager(this);
-    
     this.thumbnails =
         new ThumbnailManager(this);
     
@@ -74,6 +81,8 @@ export class PdfEditorApp {
 this.formatter = new PdfTextFormatter(this);
 
 this.selectionToolbar = new PdfSelectionToolbar(this);
+this.existingTextEditor =
+    new PdfExistingTextEditor(this);
     
     this.annotationDrag =
         new PdfAnnotationDragManager(this);
@@ -97,20 +106,37 @@ this.selectionToolbar = new PdfSelectionToolbar(this);
     this.ui.updateControls();
 }
 
-    bindEvents() {
-        const el = this.ui.elements;
+   bindEvents() {
+    const el = this.ui.elements;
 
-        this.bindOpenEvents(el);
-        this.bindDownloadEvents(el);
-        this.bindToolbarEvents(el);
-        this.bindSidebarEvents(el);
-        this.bindCloseProjectEvents(el);
-        this.bindMergeEvents(el);
-        this.bindExtractEvents(el);
-        this.bindPageOperationEvents(el);
-        this.bindNavigationEvents(el);
-        this.bindZoomEvents(el);
+    this.bindOpenEvents(el);
+    this.bindDownloadEvents(el);
+    this.bindToolbarEvents(el);
+    this.bindSidebarEvents(el);
+    this.bindCloseProjectEvents(el);
+    this.bindMergeEvents(el);
+    this.bindExtractEvents(el);
+    this.bindPageOperationEvents(el);
+    this.bindNavigationEvents(el);
+    this.bindZoomEvents(el);
+    this.bindEditPdfEvents(el);
+}
+bindEditPdfEvents(el) {
+    if (!el.editPdfButton) {
+        console.error(
+            "Edit PDF button was not found."
+        );
+
+        return;
     }
+
+    el.editPdfButton.addEventListener(
+        "click",
+        () => {
+            this.existingTextEditor.toggle();
+        }
+    );
+}
 
     bindOpenEvents(el) {
         const openFilePicker = function() {
@@ -204,65 +230,72 @@ this.selectionToolbar = new PdfSelectionToolbar(this);
         );
     }
 
-    async closeProject() {
-        if (!this.document.hasDocument) {
-            return;
+  async closeProject() {
+    if (!this.document.hasDocument) {
+        return;
+    }
+
+    this.zoom.reset();
+
+    const confirmed = confirm(
+        "Close the current PDF project?"
+    );
+
+    if (!confirmed) {
+        return;
+    }
+
+    this.ui.showLoading("Closing PDF...");
+
+    try {
+        if (this.existingTextEditor) {
+            this.existingTextEditor.exit();
         }
-        this.zoom.reset(); 
-        const confirmed = confirm(
-            "Close the current PDF project?"
+
+        this.document.cancelCurrentRender();
+
+        this.annotations.clear();
+        this.textExtraction.clear();
+
+        this.renderer.currentViewport = null;
+
+        if (this.document.pdfDocument) {
+            this.thumbnails.cancelBuild();
+
+            await this.document.pdfDocument.destroy();
+        }
+
+        this.document.pdfDocument = null;
+
+        this.document.originalBytes = null;
+        this.document.workingBytes = null;
+
+        this.document.fileName = "";
+        this.document.totalPages = 0;
+        this.document.currentPage = 1;
+        this.document.zoom = 1;
+
+        this.document.renderTask = null;
+
+        this.mergeFiles = [];
+
+        this.ui.renderMergeList(this.mergeFiles);
+
+        this.ui.resetDocumentInterface();
+
+        this.ui.setStatus("Project closed");
+
+    } catch (error) {
+        console.error("Close project error:", error);
+
+        this.ui.showError(
+            "Could not close the current PDF."
         );
 
-        if (!confirmed) {
-            return;
-        }
-
-        this.ui.showLoading("Closing PDF...");
-
-        try {
-            this.document.cancelCurrentRender();
-
-            this.annotations.clear();
-
-            this.renderer.currentViewport = null;
-
-            if (this.document.pdfDocument) {
-                this.thumbnails.cancelBuild();
-
-                await this.document.pdfDocument.destroy();
-            }
-
-            this.document.pdfDocument = null;
-
-            this.document.originalBytes = null;
-            this.document.workingBytes = null;
-
-            this.document.fileName = "";
-            this.document.totalPages = 0;
-            this.document.currentPage = 1;
-            this.document.zoom = 1;
-
-            this.document.renderTask = null;
-
-            this.mergeFiles = [];
-
-            this.ui.renderMergeList(this.mergeFiles);
-
-            this.ui.resetDocumentInterface();
-
-            this.ui.setStatus("Project closed");
-
-        } catch (error) {
-            console.error("Close project error:", error);
-
-            this.ui.showError(
-                "Could not close the current PDF."
-            );
-
-        } finally {
-            this.ui.hideLoading();
-        }
+    } finally {
+        this.ui.hideLoading();
     }
+} 
 
     bindMergeEvents(el) {
         el.mergeButton.addEventListener(

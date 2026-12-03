@@ -1,87 +1,110 @@
 
 export class PdfAnnotationTextManager {
 
-    bindTextEvents() {
-        const el = this.app.ui.elements;
-        const layer = el.annotationLayer;
+    
+bindTextEvents() {
+    const el = this.app.ui.elements;
+    const layer = el.annotationLayer;
+    const stage = el.documentStage;
 
-        el.addTextButton.addEventListener(
-            "click",
-            this.toggleTextMode.bind(this)
+    el.addTextButton.addEventListener(
+        "click",
+        this.toggleTextMode.bind(this)
+    );
+
+    layer.addEventListener("input", event => {
+        const content = event.target.closest(
+            ".pdf-text-content"
         );
 
-        layer.addEventListener("input", event => {
-            const content = event.target.closest(
-                ".pdf-text-content"
-            );
+        if (!content) {
+            return;
+        }
 
-            if (!content) {
-                return;
-            }
+        const annotation = this.findAnnotation(
+            content.dataset.id
+        );
 
-            const annotation = this.findAnnotation(
-                content.dataset.id
-            );
+        if (annotation) {
+            annotation.text = content.innerText;
+        }
+    });
 
-            if (annotation) {
-                annotation.text = content.innerText;
-            }
-        });
+    layer.addEventListener("click", event => {
+        if (Date.now() < this.suppressTextClickUntil) {
+            return;
+        }
 
-        layer.addEventListener("click", event => {
-            if (Date.now() < this.suppressTextClickUntil) {
-                return;
-            }
+        const content = event.target.closest(
+            ".pdf-text-content"
+        );
 
-            const content = event.target.closest(
-                ".pdf-text-content"
-            );
+        if (!content) {
+            return;
+        }
 
-            if (!content) {
-                return;
-            }
+        const wrapper = content.closest(
+            ".pdf-text-annotation"
+        );
 
-            const wrapper = content.closest(
-                ".pdf-text-annotation"
-            );
+        if (!wrapper) {
+            return;
+        }
 
-            if (!wrapper) {
-                return;
-            }
-
-            this.selectAnnotation(
-                wrapper.dataset.id,
-                false,
-                true
-            );
-        });
-
-        document.addEventListener(
-            "pointerdown",
-            event => {
-                if (this.selectedId === null) {
-                    return;
-                }
-
-                const target = event.target;
-
-                if (
-                    target.closest("#toolbarRows") ||
-                    target.closest(".pdf-text-content") ||
-                    target.closest(".pdf-text-move") ||
-                    target.closest(".pdf-text-rotate") ||
-                    target.closest(".pdf-text-resize")
-                ) {
-                    return;
-                }
-
-                this.suppressTextClickUntil = Date.now() + 600;
-
-                this.deselectAnnotation();
-            },
+        this.selectAnnotation(
+            wrapper.dataset.id,
+            false,
             true
         );
-    }
+    });
+
+    document.addEventListener(
+        "pointerdown",
+        event => {
+            if (this.selectedId === null) {
+                return;
+            }
+
+            const target = event.target;
+
+            if (!(target instanceof Element)) {
+                return;
+            }
+
+            /*
+             * Only taps inside the document stage
+             * are allowed to deselect text.
+             *
+             * Toolbar, sidebar, thumbnails and
+             * other application areas are ignored.
+             */
+            if (!stage.contains(target)) {
+                return;
+            }
+
+            /*
+             * Preserve interactions with the
+             * selected textbox and its controls.
+             */
+            if (
+                target.closest(".pdf-text-annotation") ||
+                target.closest(".pdf-text-content") ||
+                target.closest(".pdf-text-move") ||
+                target.closest(".pdf-text-rotate") ||
+                target.closest(".pdf-text-resize")
+            ) {
+                return;
+            }
+
+            this.suppressTextClickUntil =
+                Date.now() + 600;
+
+            this.deselectAnnotation();
+        },
+        true
+    );
+}
+
 
     toggleTextMode() {
         if (!this.app.document.pdfDocument) {

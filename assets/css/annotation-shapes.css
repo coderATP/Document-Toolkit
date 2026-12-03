@@ -1,0 +1,312 @@
+
+/* =========================================
+   SHAPE TOOLBAR
+========================================= */
+
+.shape-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+/* General toolbar buttons */
+
+.shape-toolbar .tool-button {
+    transition:
+        background-color 0.15s ease,
+        color 0.15s ease,
+        border-color 0.15s ease,
+        box-shadow 0.15s ease;
+}
+
+/* Active tool buttons */
+
+/* Active toolbar tools */
+.shape-toolbar .tool-button.active,
+.shape-toolbar .shape-select-mode.active,
+.shape-toolbar .shape-fill-button.active {
+    background: #2563eb;
+    color: #ffffff;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
+}
+
+/* =========================================
+   SHAPE PICKER
+========================================= */
+
+.shape-select {
+    min-width: 145px;
+    max-width: 190px;
+    padding: 7px 9px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #1e293b;
+    font: inherit;
+}
+
+/* Shape picker trigger */
+
+.shape-toolbar .shape-picker-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 34px;
+    padding: 6px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    background: #ffffff;
+    color: #1e293b;
+    cursor: pointer;
+    transition:
+        background-color 0.15s ease,
+        color 0.15s ease,
+        border-color 0.15s ease,
+        box-shadow 0.15s ease;
+}
+
+/* Active shape tool */
+
+.shape-toolbar .shape-picker-trigger.active {
+    background: #2563eb;
+    color: #ffffff;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
+}
+
+.shape-toolbar .shape-picker-trigger.active svg {
+    color: #ffffff;
+    stroke: currentColor;
+}
+
+/* Shape picker options */
+
+.shape-picker-option {
+    transition:
+        background-color 0.15s ease,
+        color 0.15s ease,
+        border-color 0.15s ease;
+}
+
+/* Currently selected shape option */
+
+.shape-picker-option.active {
+    background: #e8eef7;
+    color: #123b78;
+    border-color: #123b78;
+    font-weight: 600;
+}
+
+/* =========================================
+   SHAPE COLOUR PICKER
+========================================= */
+
+.shape-toolbar .formatter-color-control {
+    position: relative;
+    cursor: pointer;
+}
+
+.shape-toolbar .formatter-color-control input[type="color"] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+}
+
+/* =========================================
+   SHAPE THICKNESS CONTROL
+========================================= */
+
+.shape-thickness-control {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+}
+
+.shape-thickness-controls {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.shape-thickness-value {
+    min-width: 24px;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 600;
+    color: #ffffff;
+    font-variant-numeric: tabular-nums;
+}
+
+.shape-thickness-button {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: 6px;
+    background: #e8eef7;
+    color: #123b78;
+    font-size: 17px;
+    font-weight: 600;
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.shape-thickness-button:active {
+    background: #d2def0;
+}
+
+.shape-thickness-control .formatter-label {
+    font-size: 10px;
+    line-height: 1;
+    font-weight: 500;
+}
+
+/* =========================================
+   SHAPE FILL CONTROL
+========================================= */
+
+.shape-fill-control {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* =========================================
+   SHAPE DRAWING PREVIEW
+========================================= */
+
+.pdf-shape-preview {
+    position: absolute;
+    z-index: 20;
+    pointer-events: none;
+}
+
+/* =========================================
+   SHAPE SVG ANNOTATIONS
+========================================= */
+
+.pdf-shape-annotation {
+    pointer-events: none;
+}
+
+.pdf-shape-visible-path {
+    pointer-events: none;
+}
+
+/* Shape hit area */
+
+.pdf-shape-hit-area {
+    pointer-events: all;
+    cursor: pointer;
+    touch-action: none;
+}
+
+/* =========================================
+   SELECTION OUTLINE
+========================================= */
+
+.pdf-shape-selection-overlay {
+    position: absolute;
+    z-index: 15;
+    box-sizing: border-box;
+    border: 1px dashed #123b78;
+    pointer-events: none;
+    touch-action: none;
+}
+
+/* Only the selected shape gets this interactive area. */
+
+.pdf-shape-selection {
+    position: absolute;
+    inset: 0;
+    cursor: move;
+    pointer-events: auto;
+    touch-action: none;
+}
+
+/* =========================================
+   RESIZE HANDLES
+========================================= */
+
+.pdf-shape-handle {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    border: 2px solid #ffffff;
+    border-radius: 50%;
+    background: #123b78;
+    box-shadow: 0 0 0 1px #123b78;
+    pointer-events: auto;
+    touch-action: none;
+}
+
+.pdf-shape-handle[data-handle="top-left"] {
+    top: -7px;
+    left: -7px;
+    cursor: nwse-resize;
+}
+
+.pdf-shape-handle[data-handle="top-right"] {
+    top: -7px;
+    right: -7px;
+    cursor: nesw-resize;
+}
+
+.pdf-shape-handle[data-handle="bottom-left"] {
+    bottom: -7px;
+    left: -7px;
+    cursor: nesw-resize;
+}
+
+.pdf-shape-handle[data-handle="bottom-right"] {
+    right: -7px;
+    bottom: -7px;
+    cursor: nwse-resize;
+}
+
+/* =========================================
+   ROTATION HANDLE
+========================================= */
+
+.pdf-shape-rotate-handle {
+    position: absolute;
+    z-index: 5;
+    top: -42px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 2px solid #ffffff;
+    border-radius: 50%;
+    background: #123b78;
+    color: #ffffff;
+    box-shadow: 0 0 0 1px #123b78;
+    cursor: grab;
+    pointer-events: auto;
+    touch-action: none;
+}
+
+.pdf-shape-rotate-handle:active {
+    cursor: grabbing;
+}
+
+.pdf-shape-rotate-handle svg {
+    width: 16px;
+    height: 16px;
+    stroke: currentColor;
+}

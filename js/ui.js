@@ -66,7 +66,8 @@ export class PdfUI {
             "loadingIndicator",
             "loadingText",
             "errorMessage",
-            "addTextButton",
+           "addTextButton",
+"editPdfButton",
             "drawButton",
             "textFontSize",
             "textColor",
@@ -186,71 +187,77 @@ clearError() {
             Math.round(this.app.document.zoom * 100) + "%";
     }
 
-    updateControls() {
-        const document = this.app.document;
+   updateControls() {
+    const document = this.app.document;
 
-        const hasDocument = document.hasDocument;
+    const hasDocument = document.hasDocument;
 
-        const page = document.currentPage;
-        const total = document.totalPages;
+    const page = document.currentPage;
+    const total = document.totalPages;
 
-        this.elements.downloadButton.disabled =
-            !hasDocument;
+    this.elements.downloadButton.disabled =
+        !hasDocument;
 
-        this.elements.closeProjectButton.disabled =
-            !hasDocument;
+    this.elements.closeProjectButton.disabled =
+        !hasDocument;
 
-        this.elements.extractButton.disabled =
-            !hasDocument;
+    this.elements.extractButton.disabled =
+        !hasDocument;
 
-        this.elements.rotateLeftButton.disabled =
-            !hasDocument;
+    this.elements.rotateLeftButton.disabled =
+        !hasDocument;
 
-        this.elements.rotateRightButton.disabled =
-            !hasDocument;
+    this.elements.rotateRightButton.disabled =
+        !hasDocument;
 
-        this.elements.deletePageButton.disabled =
-            !hasDocument || total <= 1;
+    this.elements.deletePageButton.disabled =
+        !hasDocument || total <= 1;
 
-        this.elements.movePageUpButton.disabled =
-            !hasDocument || page <= 1;
+    this.elements.movePageUpButton.disabled =
+        !hasDocument || page <= 1;
 
-        this.elements.movePageDownButton.disabled =
-            !hasDocument || page >= total;
+    this.elements.movePageDownButton.disabled =
+        !hasDocument || page >= total;
 
-        this.elements.previousPageButton.disabled =
-            !hasDocument || page <= 1;
+    this.elements.previousPageButton.disabled =
+        !hasDocument || page <= 1;
 
-        this.elements.nextPageButton.disabled =
-            !hasDocument || page >= total;
+    this.elements.nextPageButton.disabled =
+        !hasDocument || page >= total;
 
-        this.elements.zoomOutButton.disabled =
-            !hasDocument;
+    this.elements.zoomOutButton.disabled =
+        !hasDocument;
 
-        this.elements.zoomInButton.disabled =
-            !hasDocument;
+    this.elements.zoomInButton.disabled =
+        !hasDocument;
 
-        this.elements.fitButton.disabled =
-            !hasDocument;
+    this.elements.fitButton.disabled =
+        !hasDocument;
 
-        this.elements.addTextButton.disabled =
-            !hasDocument;
-        this.elements.drawButton.disabled = !hasDocument; 
-        this.elements.textFontSize.disabled =
-            !hasDocument;
+    this.elements.addTextButton.disabled =
+        !hasDocument;
 
-        this.elements.textColor.disabled =
-            !hasDocument;
+    this.elements.editPdfButton.disabled =
+        !hasDocument;
 
-        this.elements.textBoldButton.disabled =
-            !hasDocument;
+    this.elements.drawButton.disabled =
+        !hasDocument;
 
-        this.elements.textItalicButton.disabled =
-            !hasDocument;
+    this.elements.textFontSize.disabled =
+        !hasDocument;
 
-        this.updatePageInformation();
-        this.updateZoomLabel();
-    }
+    this.elements.textColor.disabled =
+        !hasDocument;
+
+    this.elements.textBoldButton.disabled =
+        !hasDocument;
+
+    this.elements.textItalicButton.disabled =
+        !hasDocument;
+
+    this.updatePageInformation();
+    this.updateZoomLabel();
+} 
 
    toggleToolbar() {
     const toolbar = this.elements.toolbarRows;

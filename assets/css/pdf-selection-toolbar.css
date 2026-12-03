@@ -94,6 +94,15 @@
     stroke-linejoin: round;
 }
 
+.pdf-selection-toolbar-icon {
+    display: block;
+    width: 19px;
+    height: 19px;
+    flex-shrink: 0;
+    color: currentColor;
+    pointer-events: none;
+}
+
 
 /* =========================================================
    TOOLBAR LABELS
@@ -117,6 +126,126 @@
 
 
 /* =========================================================
+   HIGHLIGHT COLOUR PICKER
+   Picker at the top, label underneath
+========================================================= */
+
+.pdf-selection-color-control {
+    display: inline-flex !important;
+    flex: 0 0 59px !important;
+
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+
+    width: 59px !important;
+    min-width: 59px !important;
+    max-width: 59px !important;
+
+    height: 42px !important;
+    min-height: 42px !important;
+    max-height: 42px !important;
+
+    gap: 3px !important;
+
+    padding: 2px 4px !important;
+    margin: 0 !important;
+
+    box-sizing: border-box !important;
+}
+
+
+/* ColorPicker's outer element */
+
+.pdf-selection-color-picker {
+    display: flex !important;
+    flex: 0 0 24px !important;
+
+    align-items: center !important;
+    justify-content: center !important;
+
+    width: 100% !important;
+    height: 24px !important;
+    min-height: 24px !important;
+
+    padding: 0 !important;
+    margin: 0 !important;
+}
+
+
+/* ColorPicker control wrapper */
+
+.pdf-selection-color-picker .color-picker-control {
+    display: flex !important;
+
+    align-items: center !important;
+    justify-content: center !important;
+
+    width: 100% !important;
+    height: 24px !important;
+
+    padding: 0 !important;
+    margin: 0 !important;
+}
+
+
+/* Colour swatch trigger */
+
+.pdf-selection-color-picker .color-picker-trigger {
+    display: flex !important;
+
+    align-items: center !important;
+    justify-content: center !important;
+
+    width: 32px !important;
+    min-width: 32px !important;
+    max-width: 32px !important;
+
+    height: 24px !important;
+    min-height: 24px !important;
+    max-height: 24px !important;
+
+    padding: 2px !important;
+    margin: 0 !important;
+
+    box-sizing: border-box !important;
+}
+
+
+/* Colour swatch */
+
+.pdf-selection-color-picker .color-picker-trigger-swatch {
+    display: block !important;
+
+    width: 22px !important;
+    height: 16px !important;
+
+    margin: 0 !important;
+
+    box-sizing: border-box !important;
+}
+
+
+/* Label underneath the picker */
+
+.pdf-selection-color-label {
+    display: block !important;
+    flex: 0 0 auto !important;
+
+    width: 100% !important;
+
+    font-size: 9px !important;
+    font-weight: 600 !important;
+    line-height: 1.1 !important;
+
+    text-align: center !important;
+    white-space: nowrap !important;
+
+    color: var(--text) !important;
+}
+
+
+/* =========================================================
    HOVER STATE
 ========================================================= */
 
@@ -124,29 +253,6 @@
 .pdf-selection-toolbar-button.is-active {
     background: var(--surface-hover);
     border-color: var(--border);
-}
-
-
-/* =========================================================
-   HIDDEN CUSTOM COLOUR INPUT
-========================================================= */
-
-.pdf-selection-highlight-color-input {
-    position: fixed !important;
-
-    left: -10000px !important;
-    top: 0 !important;
-
-    width: 1px !important;
-    height: 1px !important;
-
-    padding: 0 !important;
-    margin: 0 !important;
-
-    border: 0 !important;
-
-    opacity: 0 !important;
-    pointer-events: none !important;
 }
 
 
@@ -177,7 +283,12 @@
 
         flex-basis: 19px !important;
     }
+
+    .pdf-selection-color-control {
+        min-height: 40px !important;
+    }
 }
+
 
 @media (max-width: 420px) {
     .pdf-selection-toolbar {
@@ -191,13 +302,10 @@
 
         padding: 3px 4px !important;
     }
-}
 
-.pdf-selection-toolbar-icon {
-    display: block;
-    width: 19px;
-    height: 19px;
-    flex-shrink: 0;
-    color: currentColor;
-    pointer-events: none;
+    .pdf-selection-color-control {
+        min-width: 55px !important;
+        width: 55px !important;
+        flex-basis: 55px !important;
+    }
 }

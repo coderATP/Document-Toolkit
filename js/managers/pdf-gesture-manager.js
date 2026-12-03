@@ -19,6 +19,7 @@ export class PdfGestureManager {
         this.startDistance = 0;
         this.startZoom = 1;
 
+        // Normalized page coordinates (0–1).
         this.startPageX = 0;
         this.startPageY = 0;
 
@@ -29,14 +30,18 @@ export class PdfGestureManager {
 
         this.previewZoom = 1;
 
+        this.animationFrame = null;
+
         this.resizeObserver = null;
 
         this.createSurface();
-
         this.bindEvents();
-
         this.observeDimensions();
     }
+
+    /* =====================================================
+       ZOOM SURFACE
+    ===================================================== */
 
     createSurface() {
         const existingSurface =
@@ -75,15 +80,13 @@ export class PdfGestureManager {
         );
     }
 
-    bindEvents() {
-        /*
-         * Mouse interaction belongs exclusively to
-         * PdfSelectionManager.
-         *
-         * Do not register mouse-pan handlers here.
-         */
+    /* =====================================================
+       EVENTS
+    ===================================================== */
 
-        this.stage.style.touchAction = "pan-x pan-y";
+    bindEvents() {
+        this.stage.style.touchAction =
+            "pan-x pan-y";
 
         this.handleTouchStart = event => {
             if (
@@ -152,6 +155,10 @@ export class PdfGestureManager {
         );
     }
 
+    /* =====================================================
+       DIMENSION OBSERVATION
+    ===================================================== */
+
     observeDimensions() {
         if (typeof ResizeObserver === "undefined") {
             this.handleWindowResize = () => {
@@ -181,6 +188,10 @@ export class PdfGestureManager {
         }
     }
 
+    /* =====================================================
+       TOUCH GEOMETRY
+    ===================================================== */
+
     getDistance(touches) {
         const dx =
             touches[0].clientX -
@@ -208,6 +219,10 @@ export class PdfGestureManager {
             ) / 2
         };
     }
+
+    /* =====================================================
+       BEGIN PINCH
+    ===================================================== */
 
     beginPinch(touches) {
         if (this.isPinching) {
@@ -243,11 +258,21 @@ export class PdfGestureManager {
         this.focalPoint =
             this.getCenter(touches);
 
+        /*
+         * Store the pinch centre as a percentage
+         * of the original page dimensions.
+         *
+         * This remains valid after the page
+         * is rendered at a different zoom.
+         */
+
         this.startPageX =
-            this.focalPoint.x - rect.left;
+            (this.focalPoint.x - rect.left) /
+            rect.width;
 
         this.startPageY =
-            this.focalPoint.y - rect.top;
+            (this.focalPoint.y - rect.top) /
+            rect.height;
 
         this.startWidth =
             this.canvasContainer.offsetWidth;
@@ -262,7 +287,14 @@ export class PdfGestureManager {
 
         this.canvasContainer.style.willChange =
             "transform";
+
+        this.surface.style.willChange =
+            "width, height";
     }
+
+    /* =====================================================
+       UPDATE PINCH
+    ===================================================== */
 
     updatePinch(touches) {
         if (
@@ -298,12 +330,39 @@ export class PdfGestureManager {
 
         this.app.ui.updateZoomLabel();
 
-        this.renderPreview();
+        this.schedulePreview();
+    }
+
+    /* =====================================================
+       FRAME-THROTTLED PREVIEW
+    ===================================================== */
+
+    schedulePreview() {
+        if (this.animationFrame !== null) {
+            return;
+        }
+
+        this.animationFrame =
+            requestAnimationFrame(() => {
+                this.animationFrame = null;
+
+                if (!this.isPinching) {
+                    return;
+                }
+
+                this.renderPreview();
+            });
     }
 
     renderPreview() {
         const ratio =
             this.previewZoom / this.startZoom;
+
+        /*
+         * Transform the complete page surface.
+         * Canvas, selectable text and annotations
+         * remain aligned.
+         */
 
         this.canvasContainer.style.transform =
             "scale(" + ratio + ")";
@@ -319,6 +378,10 @@ export class PdfGestureManager {
         this.scheduleScrollbarUpdate();
     }
 
+    /* =====================================================
+       KEEP PINCH CENTRE STABLE
+    ===================================================== */
+
     keepFocalPoint() {
         if (!this.focalPoint) {
             return;
@@ -330,26 +393,29 @@ export class PdfGestureManager {
         const rect =
             canvas.getBoundingClientRect();
 
-        const ratio =
-            this.previewZoom / this.startZoom;
+        /*
+         * Find the same normalized position
+         * on the transformed page.
+         */
 
         const targetX =
             rect.left +
-            this.startPageX * ratio;
+            this.startPageX * rect.width;
 
         const targetY =
             rect.top +
-            this.startPageY * ratio;
+            this.startPageY * rect.height;
 
-        const differenceX =
+        this.stage.scrollLeft +=
             targetX - this.focalPoint.x;
 
-        const differenceY =
+        this.stage.scrollTop +=
             targetY - this.focalPoint.y;
-
-        this.stage.scrollLeft += differenceX;
-        this.stage.scrollTop += differenceY;
     }
+
+    /* =====================================================
+       END PINCH
+    ===================================================== */
 
     async endPinch() {
         if (!this.isPinching) {
@@ -358,27 +424,52 @@ export class PdfGestureManager {
 
         this.isPinching = false;
 
-        const finalZoom =
-            this.app.document.zoom;
+        /*
+         * Finish any queued preview before
+         * removing the transform.
+         */
+
+        if (this.animationFrame !== null) {
+            cancelAnimationFrame(
+                this.animationFrame
+            );
+
+            this.animationFrame = null;
+        }
 
         const anchor = {
             pageX: this.startPageX,
             pageY: this.startPageY,
-            focalPoint: this.focalPoint,
-            oldZoom: this.startZoom
+            focalPoint: this.focalPoint
+                ? { ...this.focalPoint }
+                : null
         };
 
         this.resetPreview();
 
         try {
+            /*
+             * Render the actual PDF at its final zoom.
+             */
+
             await this.app.renderer.renderCurrentPage();
+
+            /*
+             * Synchronize the new page dimensions.
+             */
 
             this.syncSurfaceSize();
 
-            this.applyFinalAnchor(
-                anchor,
-                finalZoom
-            );
+            /*
+             * Allow the browser to finish applying
+             * the new layout before restoring the anchor.
+             */
+
+            await new Promise(resolve => {
+                requestAnimationFrame(resolve);
+            });
+
+            this.applyFinalAnchor(anchor);
 
         } catch (error) {
             console.error(
@@ -392,15 +483,32 @@ export class PdfGestureManager {
         }
     }
 
+    /* =====================================================
+       RESET VISUAL PREVIEW
+    ===================================================== */
+
     resetPreview() {
+        if (this.animationFrame !== null) {
+            cancelAnimationFrame(
+                this.animationFrame
+            );
+
+            this.animationFrame = null;
+        }
+
         this.canvasContainer.style.transform = "";
         this.canvasContainer.style.transformOrigin = "";
         this.canvasContainer.style.willChange = "";
         this.canvasContainer.style.margin = "";
 
+        this.surface.style.willChange = "";
         this.surface.style.width = "fit-content";
         this.surface.style.height = "fit-content";
     }
+
+    /* =====================================================
+       SYNCHRONIZE FINAL SURFACE DIMENSIONS
+    ===================================================== */
 
     syncSurfaceSize() {
         if (!this.surface || this.isPinching) {
@@ -428,7 +536,11 @@ export class PdfGestureManager {
         this.scheduleScrollbarUpdate();
     }
 
-    applyFinalAnchor(anchor, finalZoom) {
+    /* =====================================================
+       FINAL FOCAL ANCHOR
+    ===================================================== */
+
+    applyFinalAnchor(anchor) {
         if (!anchor || !anchor.focalPoint) {
             return;
         }
@@ -439,14 +551,26 @@ export class PdfGestureManager {
         const rect =
             canvas.getBoundingClientRect();
 
-        const ratio =
-            finalZoom / anchor.oldZoom;
+        if (
+            rect.width <= 0 ||
+            rect.height <= 0
+        ) {
+            return;
+        }
+
+        /*
+         * The saved coordinates are normalized
+         * percentages, so they work with the
+         * newly rendered page dimensions.
+         */
 
         const targetX =
-            rect.left + anchor.pageX * ratio;
+            rect.left +
+            anchor.pageX * rect.width;
 
         const targetY =
-            rect.top + anchor.pageY * ratio;
+            rect.top +
+            anchor.pageY * rect.height;
 
         this.stage.scrollLeft +=
             targetX - anchor.focalPoint.x;
@@ -454,6 +578,10 @@ export class PdfGestureManager {
         this.stage.scrollTop +=
             targetY - anchor.focalPoint.y;
     }
+
+    /* =====================================================
+       CLEAR GESTURE STATE
+    ===================================================== */
 
     clearGestureState() {
         this.startDistance = 0;
@@ -469,6 +597,10 @@ export class PdfGestureManager {
         this.previewZoom = 1;
     }
 
+    /* =====================================================
+       RESET
+    ===================================================== */
+
     reset() {
         this.isPinching = false;
 
@@ -476,11 +608,17 @@ export class PdfGestureManager {
 
         this.clearGestureState();
 
-        this.surface.style.width = "fit-content";
-        this.surface.style.height = "fit-content";
+        if (this.surface) {
+            this.surface.style.width = "fit-content";
+            this.surface.style.height = "fit-content";
+        }
 
         this.scheduleScrollbarUpdate();
     }
+
+    /* =====================================================
+       DESTROY
+    ===================================================== */
 
     destroy() {
         this.reset();

@@ -137,6 +137,9 @@ export class PdfSelectionManager {
 
     
 handlePointerDown(event) {
+    if (this.isEditingTarget(event?.target)) {
+    return;
+}
     if (this.isSelectionHandle(event.target)) {
         return;
     }
@@ -311,6 +314,9 @@ beginMouseSelection(position, clientX, clientY, pointerId) {
 }
 
     handlePointerMove(event) {
+        if (this.isEditingTarget(event?.target)) {
+    return;
+}
         /*
          * Touch gesture tracking.
          */
@@ -643,6 +649,9 @@ if (
     }
 
     handlePointerUp(event) {
+        if (this.isEditingTarget(event?.target)) {
+    return;
+}
         /*
          * Finish touch tap or drag.
          */
@@ -739,6 +748,9 @@ if (
     }
 
     handleSelectionChange() {
+        if (this.app.textEditing?.isEditing) {
+    return;
+} 
         if (
             this.isTouchSelecting ||
             this.isDraggingHandle ||
@@ -803,6 +815,9 @@ if (
     }
 
     handleContextMenu(event) {
+        if (this.isEditingTarget(event?.target)) {
+    return;
+}
         if (!this.isTextLayerNode(event.target)) {
             return;
         }
@@ -895,6 +910,16 @@ if (
 
         return this.activeRange.toString();
     }
+    isEditingTarget(target) {
+    return Boolean(
+        this.app.textEditing?.isEditing ||
+        (
+            target &&
+            target.closest &&
+            target.closest(".pdf-paragraph-editor")
+        )
+    );
+}
 
     dispatchSelectionChange() {
         document.dispatchEvent(

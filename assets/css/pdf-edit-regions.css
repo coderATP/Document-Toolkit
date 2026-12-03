@@ -1,0 +1,54 @@
+
+.pdf-edit-region-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+
+    z-index: 4;
+
+    overflow: hidden;
+
+    pointer-events: none;
+
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.pdf-edit-region {
+    position: absolute;
+
+    display: block;
+
+    min-width: 2px;
+    min-height: 2px;
+
+    margin: 0;
+    padding: 0;
+
+    border: 1px solid transparent;
+    border-radius: 2px;
+
+    background: transparent;
+
+    cursor: text;
+
+    pointer-events: auto;
+
+    touch-action: manipulation;
+
+    -webkit-tap-highlight-color: transparent;
+}
+
+.pdf-edit-region:focus {
+    outline: none;
+}
+
+.pdf-edit-region.selected {
+    border: 2px solid #1769d2;
+
+    background: rgba(23, 105, 210, 0.12);
+}
+
+.pdf-edit-region:active {
+    background: rgba(23, 105, 210, 0.2);
+}

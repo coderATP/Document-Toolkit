@@ -61,7 +61,6 @@
     justify-content: center;
 
     gap: 3px;
-
     padding: 4px 8px;
 
     border: 1px solid transparent;
@@ -87,35 +86,47 @@
     border-color: var(--border);
 }
 
-.formatter-color-control svg {
-    width: 20px;
-    height: 20px;
+/* Ensure both picker controls have identical dimensions */
 
-    flex-shrink: 0;
-    display: block;
+.formatter-color-control .color-picker-control {
+    width: 30px;
+    min-width: 30px;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+
+    gap: 3px;
 }
 
-/* Invisible colour picker covering the entire control.
-   The icon and label remain visible and fully clickable. */
+.formatter-color-control .color-picker-trigger {
+    box-sizing: border-box;
 
-.formatter-text-color,
-.formatter-background-color {
-    position: absolute;
+    width: 30px;
+    min-width: 30px;
 
-    inset: 0;
+    height: 24px;
+    min-height: 24px;
 
-    width: 100%;
-    height: 100%;
+    padding: 2px;
+}
 
-    margin: 0;
-    padding: 0;
+/* Labels */
 
-    opacity: 0;
+.formatter-color-control > span {
+    line-height: 1.1;
+}
 
-    border: none;
-    cursor: pointer;
+.formatter-color-control .formatter-label {
+    font-size: 10px;
+    line-height: 1.1;
+    font-weight: 600;
+}
 
-    z-index: 2;
+/* Hidden synchronization inputs */
+
+.formatter-color-control input[type="hidden"] {
+    display: none;
 }
 
 /* Font size controls */
@@ -233,10 +244,17 @@
     display: block;
 }
 
-.formatter-button span,
-.formatter-color-control span {
+.formatter-button span {
     line-height: 1.1;
 }
+
+/* Clear background button */
+
+.formatter-clear-background {
+    min-width: 59px;
+}
+
+/* Delete */
 
 .formatter-delete {
     color: #ff8888;
